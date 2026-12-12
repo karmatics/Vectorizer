@@ -188,41 +188,43 @@ class BezierFitter {
   }
 
   static _reparameterize(pts, first, last, u, bez) {
-    const count = last - first + 1;
-    const out = new Float64Array(count);
-    out[0] = 0;
-    out[count - 1] = 1;
+      const count = last - first + 1;
+      const out = new Float64Array(count);
+      out[0] = 0;
+      out[count - 1] = 1;
 
-    const p0x = bez[0], p0y = bez[1];
-    const p1x = bez[2], p1y = bez[3];
-    const p2x = bez[4], p2y = bez[5];
-    const p3x = bez[6], p3y = bez[7];
+      const p0x = bez[0], p0y = bez[1];
+      const p1x = bez[2], p1y = bez[3];
+      const p2x = bez[4], p2y = bez[5];
+      const p3x = bez[6], p3y = bez[7];
 
-    for (let i = 1; i < count - 1; i++) {
-      const t = u[i];
-      const mt = 1 - t;
-      const qx = mt * mt * mt * p0x + 3 * mt * mt * t * p1x + 3 * mt * t * t * p2x + t * t * t * p3x;
-      const qy = mt * mt * mt * p0y + 3 * mt * mt * t * p1y + 3 * mt * t * t * p2y + t * t * t * p3y;
+      for (let i = 1; i < count - 1; i++) {
+        const t = u[i];
+        const mt = 1 - t;
+        const qx = mt * mt * mt * p0x + 3 * mt * mt * t * p1x + 3 * mt * t * t * p2x + t * t * t * p3x;
+        const qy = mt * mt * mt * p0y + 3 * mt * mt * t * p1y + 3 * mt * t * t * p2y + t * t * t * p3y;
 
-      const q1x = 3 * (mt * mt * (p1x - p0x) + 2 * mt * t * (p2x - p1x) + t * t * (p3x - p2x));
-      const q1y = 3 * (mt * mt * (p1y - p0y) + 2 * mt * t * (p2y - p1y) + t * t * (p3y - p2y));
+        const q1x = 3 * (mt * mt * (p1x - p0x) + 2 * mt * t * (p2x - p1x) + t * t * (p3x - p2x));
+        const q1y = 3 * (mt * mt * (p1y - p0y) + 2 * mt * t * (p2y - p1y) + t * t * (p3y - p2y));
 
-      const q2x = 6 * (mt * (p2x - 2 * p1x + p0x) + t * (p3x - 2 * p2x + p1x));
-      const q2y = 6 * (mt * (p2y - 2 * p1y + p0y) + t * (p3y - 2 * p2y + p1y));
+        const q2x = 6 * (mt * (p2x - 2 * p1x + p0x) + t * (p3x - 2 * p2x + p1x));
+        const q2y = 6 * (mt * (p2y - 2 * p1y + p0y) + t * (p3y - 2 * p2y + p1y));
 
-      const idx = (first + i) << 1;
-      const dx = qx - pts[idx];
-      const dy = qy - pts[idx + 1];
-      const num = dx * q1x + dy * q1y;
-      const den = q1x * q1x + q1y * q1y + dx * q2x + dy * q2y;
-      let nextT = Math.abs(den) > 1e-12 ? t - num / den : t;
-      if (nextT < 0) nextT = 0;
-      else if (nextT > 1) nextT = 1;
-      out[i] = nextT;
+        const idx = (first + i) << 1;
+        const dx = qx - pts[idx];
+        const dy = qy - pts[idx + 1];
+        const num = dx * q1x + dy * q1y;
+        const den = q1x * q1x + q1y * q1y + dx * q2x + dy * q2y;
+        let step = den > 1e-9 ? num / den : 0;
+        if (step > 0.25) step = 0.25;
+        else if (step < -0.25) step = -0.25;
+        let nextT = t - step;
+        if (nextT < 0) nextT = 0;
+        else if (nextT > 1) nextT = 1;
+        out[i] = nextT;
+      }
+      return out;
     }
-    return out;
-  }
-
   static _maxError(pts, first, last, bez, u) {
     let maxDistSq = 0;
     let splitPoint = Math.floor((first + last) / 2);

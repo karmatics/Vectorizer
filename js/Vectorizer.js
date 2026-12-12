@@ -530,20 +530,20 @@ class Vectorizer {
   }
 
   async _runVectorizeFull() {
-    if (!this.sourceImageData) return;
-    this._setStatus('Vectorizing image...', '#38bdf8');
-    try {
-      const res = await this.client.vectorize(this.sourceImageData, this.options, (p) => {
-        this.progressPill.textContent = p.stage === 'done' ? 'Done' : `${p.stage} (${Math.round(p.fraction * 100)}%)`;
-      });
-      if (!res || res.stale) return;
-      this._applyResult(res.svg, res.stats);
-    } catch (err) {
-      this.progressPill.textContent = 'Error';
-      this._setStatus(`Vectorize failed: ${err.message}`, '#f87171');
+      if (!this.sourceImageData) return;
+      clearTimeout(this._updateTimer);
+      this._setStatus('Vectorizing image...', '#38bdf8');
+      try {
+        const res = await this.client.vectorize(this.sourceImageData, this.options, (p) => {
+          this.progressPill.textContent = p.stage === 'done' ? 'Done' : `${p.stage} (${Math.round(p.fraction * 100)}%)`;
+        });
+        if (!res || res.stale) return;
+        this._applyResult(res.svg, res.stats);
+      } catch (err) {
+        this.progressPill.textContent = 'Error';
+        this._setStatus(`Vectorize failed: ${err.message}`, '#f87171');
+      }
     }
-  }
-
   _scheduleUpdate(patch, delayMs = 45) {
     if (!this.sourceImageData) return;
     clearTimeout(this._updateTimer);
@@ -585,14 +585,15 @@ class Vectorizer {
       if (!this.sourceImageData || !this.lastSvgUrl) return;
       this._splitDragFn = null;
       this.viewerEl.innerHTML = '';
+      const bgStyle = this.options.background || '#ffffff';
 
       if (this.viewMode === 'svg') {
-        this.viewerEl.appendChild(makeElement('img', { src: this.lastSvgUrl }));
+        this.viewerEl.appendChild(makeElement('img', { src: this.lastSvgUrl, style: { background: bgStyle } }));
         this._fitViewerToHost();
         return;
       }
       if (this.viewMode === 'ref') {
-        this.viewerEl.appendChild(makeElement('img', { src: this.sourceDataUrl }));
+        this.viewerEl.appendChild(makeElement('img', { src: this.sourceDataUrl, style: { background: bgStyle } }));
         this._fitViewerToHost();
         return;
       }
@@ -600,11 +601,11 @@ class Vectorizer {
         const sbs = makeElement('div', { className: 'vz-sbs' },
           makeElement('div', { className: 'vz-sbs-cell' },
             makeElement('span', { className: 'vz-lbl' }, 'ORIGINAL REFERENCE'),
-            makeElement('img', { src: this.sourceDataUrl })
+            makeElement('img', { src: this.sourceDataUrl, style: { background: bgStyle } })
           ),
           makeElement('div', { className: 'vz-sbs-cell' },
             makeElement('span', { className: 'vz-lbl' }, `VECTOR SVG (${this.lastStats?.pathCount || 0} paths)`),
-            makeElement('img', { src: this.lastSvgUrl })
+            makeElement('img', { src: this.lastSvgUrl, style: { background: bgStyle } })
           )
         );
         this.viewerEl.appendChild(sbs);
@@ -619,8 +620,8 @@ class Vectorizer {
 
       // Default: full-bleed interactive Split Wipe (Ref left / Vector SVG right)
       const box = makeElement('div', { className: 'vz-split-box' });
-      const baseImg = makeElement('img', { src: this.lastSvgUrl });
-      const topImg = makeElement('img', { src: this.sourceDataUrl });
+      const baseImg = makeElement('img', { src: this.lastSvgUrl, style: { background: bgStyle } });
+      const topImg = makeElement('img', { src: this.sourceDataUrl, style: { background: bgStyle } });
       const topWrap = makeElement('div', { className: 'vz-split-top', style: { clipPath: `inset(0 ${100 - this.splitPct}% 0 0)` } }, topImg);
       const handle = makeElement('div', { className: 'vz-split-handle', style: { left: `${this.splitPct}%` } });
       const tagL = makeElement('span', { className: 'vz-split-tag', style: { left: '8px' } }, 'REF');

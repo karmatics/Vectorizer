@@ -6,22 +6,37 @@ class CornerDetector {
       const angleDeg = opts.cornerAngle !== undefined ? Number(opts.cornerAngle) : Number(opts.angle || 55);
 
       if (n < 3) return [];
+      if (closed && n <= 4) {
+        const all = [];
+        for (let i = 0; i < n; i++) all.push(i);
+        return all;
+      }
 
-      // Pre-smooth a copy so 1x/2x pixel staircases do not trigger false corners while real corners stay >65 deg
-      const smoothed = globalThis.ChainSmoother.run(pts, 5, !closed, closed);
+      // 3 passes kill pixel staircases while keeping closely spaced 90-degree corners sharp
+      const prePasses = n <= 8 ? 1 : 3;
+      const smoothed = globalThis.ChainSmoother.run(pts, prePasses, !closed, closed);
       const k = closed
         ? Math.min(window, Math.max(1, Math.floor(n / 4)))
         : Math.min(window, Math.max(1, Math.floor((n - 1) / 2)));
+      const kShort = Math.max(1, Math.min(2, k));
 
       const angles = new Float32Array(n);
       const start = closed ? 0 : 1;
       const end = closed ? n : n - 1;
 
       for (let i = start; i < end; i++) {
-        angles[i] = CornerDetector._turnAngle(smoothed, n, i, k, closed);
+        const aLong = CornerDetector._turnAngle(smoothed, n, i, k, closed);
+        if (kShort < k) {
+          const aShort = CornerDetector._turnAngle(smoothed, n, i, kShort, closed);
+          // Taking min(long, short) rejects false midpoint peaks on narrow 3-5px bars
+          angles[i] = aLong < aShort ? aLong : aShort;
+        } else {
+          angles[i] = aLong;
+        }
       }
 
-      return CornerDetector._suppressNonMax(angles, n, window, angleDeg, closed);
+      const suppressRadius = Math.max(1, Math.min(k - (closed && n <= 8 ? 1 : 0), Math.floor(window / 2)));
+      return CornerDetector._suppressNonMax(angles, n, suppressRadius, angleDeg, closed);
     }
   static _turnAngle(pts, n, i, k, closed) {
     let iPrev = i - k;

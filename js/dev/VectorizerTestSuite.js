@@ -1,44 +1,47 @@
 class VectorizerTestSuite {
+
   static async runAll() {
-    const T = VectorizerTestSuite;
-    const results = [];
-    const assert = (name, cond, detail = '') => {
-      results.push({ name, pass: Boolean(cond), detail: String(detail) });
-    };
+      const T = VectorizerTestSuite;
+      const results = [];
+      const assert = (name, cond, detail = '') => {
+        results.push({ name, pass: Boolean(cond), detail: String(detail) });
+      };
 
-    const tests = [
-      ['pipeline caching', T._testPipelineCaching],
-      ['synthetic circle pipeline', T._testSyntheticCirclePipeline],
-      ['evaluator metrics', T._testEvaluatorMetrics],
-      ['worker message loop', T._testWorkerClassMessageLoop],
-      ['two rectangles', T._testTwoRectangles],
-      ['three regions', T._testThreeRegions],
-      ['checkerboard', T._testCheckerboard],
-      ['island painter order', T._testIslandPainterOrder],
-      ['thin line', T._testThinLine],
-      ['straight diagonal', T._testStraightDiagonal],
-      ['circle fit', T._testCircleFit],
-      ['upscaler no ringing', T._testUpscalerNoRinging],
-      ['kuwahara colour edge', T._testKuwaharaColorEdge],
-      ['watershed seed deviation', T._testWatershedSeedDeviation],
-      ['merger ceiling', T._testMergerCeiling],
-      ['svg adaptive seam', T._testSvgAdaptiveSeam],
-      ['stale cache recovery', T._testStaleCacheRecovery],
-      ['client coalescing', T._testClientCoalescing]
-    ];
+      const tests = [
+        ['pipeline caching', T._testPipelineCaching],
+        ['synthetic circle pipeline', T._testSyntheticCirclePipeline],
+        ['evaluator metrics', T._testEvaluatorMetrics],
+        ['worker message loop', T._testWorkerClassMessageLoop],
+        ['two rectangles', T._testTwoRectangles],
+        ['three regions', T._testThreeRegions],
+        ['checkerboard', T._testCheckerboard],
+        ['island painter order', T._testIslandPainterOrder],
+        ['thin line', T._testThinLine],
+        ['straight diagonal', T._testStraightDiagonal],
+        ['circle fit', T._testCircleFit],
+        ['upscaler no ringing', T._testUpscalerNoRinging],
+        ['kuwahara colour edge', T._testKuwaharaColorEdge],
+        ['watershed seed deviation', T._testWatershedSeedDeviation],
+        ['watershed symmetric edge flood', T._testWatershedSymmetricEdge],
+        ['flat preset gradient ramp', T._testFlatPresetGradientRamp],
+        ['narrow bar corners', T._testNarrowBarCorners],
+        ['merger ceiling', T._testMergerCeiling],
+        ['svg adaptive seam', T._testSvgAdaptiveSeam],
+        ['stale cache recovery', T._testStaleCacheRecovery],
+        ['client coalescing', T._testClientCoalescing]
+      ];
 
-    for (const [label, fn] of tests) {
-      try {
-        await fn.call(T, assert);
-      } catch (err) {
-        assert(`${label} (threw)`, false, err && err.message ? err.message : String(err));
+      for (const [label, fn] of tests) {
+        try {
+          await fn.call(T, assert);
+        } catch (err) {
+          assert(`${label} (threw)`, false, err && err.message ? err.message : String(err));
+        }
       }
+
+      const passed = results.filter((r) => r.pass).length;
+      return { passed, total: results.length, allGreen: passed === results.length, results };
     }
-
-    const passed = results.filter((r) => r.pass).length;
-    return { passed, total: results.length, allGreen: passed === results.length, results };
-  }
-
   static _makeSyntheticImage(w, h, paintFn) {
     const data = new Uint8ClampedArray(w * h * 4);
     for (let y = 0; y < h; y++) {
@@ -209,18 +212,20 @@ class VectorizerTestSuite {
   }
 
   static _testThinLine(assert) {
-    // 3 px line: at 2x it is 6 working px, enough for gradient seeds. Sub-2.5 px lines cannot seed (known limit).
-    const img = VectorizerTestSuite._makeSyntheticImage(64, 32, (x, y) => (
-      y >= 15 && y <= 17 && x >= 8 && x <= 55 ? [20, 20, 20] : [245, 245, 245]
-    ));
-    const pipe = new globalThis.VectorizerPipeline({ preset: 'flat', scale: 2, detail: 0.65 });
-    const res = pipe.run(img);
-    const shapes = pipe._cache[8] || [];
-    const line = shapes.length ? shapes[shapes.length - 1] : null;
-    assert('Thin line: survives as its own region', res.stats.regionCount === 2 && res.stats.pathCount === 2, `regions=${res.stats.regionCount}, paths=${res.stats.pathCount}`);
-    assert('Thin line: area close to 3 x 48 px at 2x', Boolean(line) && line.area > 0.7 * 576 && line.area < 1.2 * 576, `area=${line && line.area}`);
-  }
-
+      // Both 1px and 2px lines must survive at 2x scale in flat preset without vanishing
+      for (const px of [1, 2]) {
+        const img = VectorizerTestSuite._makeSyntheticImage(64, 32, (x, y) => (
+          y >= 15 && y < 15 + px && x >= 8 && x <= 55 ? [20, 20, 20] : [245, 245, 245]
+        ));
+        const pipe = new globalThis.VectorizerPipeline({ preset: 'flat', scale: 2, detail: 0.65 });
+        const res = pipe.run(img);
+        const shapes = pipe._cache[8] || [];
+        const line = shapes.length ? shapes[shapes.length - 1] : null;
+        const expectedArea = px * 48 * 4;
+        assert(`Thin ${px}px line: survives as its own region`, res.stats.regionCount === 2 && res.stats.pathCount === 2, `regions=${res.stats.regionCount}, paths=${res.stats.pathCount}`);
+        assert(`Thin ${px}px line: area stays close to true width`, Boolean(line) && line.area > 0.65 * expectedArea && line.area < 1.35 * expectedArea, `area=${line && line.area.toFixed(1)}, expected=${expectedArea}`);
+      }
+    }
   static _testStraightDiagonal(assert) {
     const T = VectorizerTestSuite;
     const t = T._traceToShapes(T._rowsFromFn(24, 24, (x, y) => (x > y ? 0 : 1)));
@@ -248,21 +253,23 @@ class VectorizerTestSuite {
   }
 
   static _testUpscalerNoRinging(assert) {
-    const lab = new globalThis.LabImage(8, 1);
-    for (let x = 0; x < 8; x++) lab.L[x] = x < 4 ? 0 : 1;
-    const up = globalThis.Upscaler.run(lab, 2);
-    let min = Infinity;
-    let max = -Infinity;
-    let monotone = true;
-    for (let i = 0; i < up.L.length; i++) {
-      const v = up.L[i];
-      if (v < min) min = v;
-      if (v > max) max = v;
-      if (i > 0 && v < up.L[i - 1] - 1e-6) monotone = false;
+      const lab = new globalThis.LabImage(8, 1);
+      for (let x = 0; x < 8; x++) lab.L[x] = x < 4 ? 0 : 1;
+      const up = globalThis.Upscaler.run(lab, 2);
+      let min = Infinity;
+      let max = -Infinity;
+      let monotone = true;
+      for (let y = 0; y < up.height; y++) {
+        const row = y * up.width;
+        for (let x = 0; x < up.width; x++) {
+          const v = up.L[row + x];
+          if (v < min) min = v;
+          if (v > max) max = v;
+          if (x > 0 && v < up.L[row + x - 1] - 1e-6) monotone = false;
+        }
+      }
+      assert('Upscaler: no overshoot or undershoot at a hard edge', min >= -1e-6 && max <= 1 + 1e-6 && monotone, `min=${min}, max=${max}, monotone=${monotone}`);
     }
-    assert('Upscaler: no overshoot or undershoot at a hard edge', min >= -1e-6 && max <= 1 + 1e-6 && monotone, `min=${min}, max=${max}, monotone=${monotone}`);
-  }
-
   static _testKuwaharaColorEdge(assert) {
     const w = 16;
     const h = 8;
@@ -360,6 +367,56 @@ class VectorizerTestSuite {
     assert('Client: a superseded update resolves immediately as stale', r2.stale === true && !r2.svg, `stale=${r2.stale}`);
     assert('Client: only the newest update actually runs, re-cutting from cut', Boolean(r3.svg) && r3.stats.firstStageRun === 'cut', `stage=${r3.stats && r3.stats.firstStageRun}`);
   }
+
+  static _testWatershedSymmetricEdge(assert) {
+      // Antialiased 1px edge at x=8 (L=0.25, closer to black 0.0 than white 1.0): must join black regardless of left/right polarity
+      const w = 16, h = 6;
+      const labLR = new globalThis.LabImage(w, h);
+      const labRL = new globalThis.LabImage(w, h);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x;
+          labLR.L[i] = x < 8 ? 1.0 : (x === 8 ? 0.25 : 0.0);
+          labRL.L[i] = x < 8 ? 0.0 : (x === 8 ? 0.25 : 1.0);
+        }
+      }
+      const lmLR = globalThis.WatershedSegmenter.run(labLR, { markerGradient: 1.0, seedDeviation: 3.0 });
+      const lmRL = globalThis.WatershedSegmenter.run(labRL, { markerGradient: 1.0, seedDeviation: 3.0 });
+      const row = 3 * w;
+      const okLR = lmLR.labels[row + 8] === lmLR.labels[row + 12];
+      const okRL = lmRL.labels[row + 8] === lmRL.labels[row + 3];
+      assert('Watershed: antialiased transition pixel assigns to perceptually closer seed symmetrically', okLR && okRL, `okLR=${okLR}, okRL=${okRL}`);
+    }
+
+  static _testFlatPresetGradientRamp(assert) {
+      const img = VectorizerTestSuite._makeSyntheticImage(80, 40, (x) => {
+        const v = Math.round(40 + (180 * x) / 79);
+        return [v, v, v];
+      });
+      const res = new globalThis.VectorizerPipeline({ preset: 'flat', scale: 1, detail: 0.65 }).run(img);
+      assert('Flat preset: smooth shading ramp segments into bands instead of collapsing to 1 region',
+        res.stats.regionCount >= 3 && res.stats.regionCount <= 20,
+        `leaf=${res.stats.leafRegionCount}, regions=${res.stats.regionCount}`);
+    }
+
+  static _testNarrowBarCorners(assert) {
+      const T = VectorizerTestSuite;
+      const flatTrace = globalThis.VectorizerOptions.preset('flat').trace;
+      // 20x4 working-px bar and 2x2 working-px square must both retain all 4 corners and accurate area
+      const bar = T._traceToShapes(T._rowsFromFn(28, 12, (x, y) => (x >= 4 && x < 24 && y >= 4 && y < 8 ? 1 : 0)), flatTrace);
+      const barChain = bar.cg.chains.find((c) => c.left >= 0 && c.right >= 0);
+      const barCorners = globalThis.CornerDetector.run(barChain.pts, barChain.closed, flatTrace);
+      const barShape = bar.shapes.find((s) => s.regionId === 1);
+      assert('CornerDetector: narrow 20x4 bar keeps all 4 corners and crisp area',
+        barCorners.length === 4 && barShape && Math.abs(barShape.area - 80) < 1.5,
+        `corners=${barCorners.length}, area=${barShape && barShape.area.toFixed(2)}`);
+
+      const sq = T._traceToShapes(T._rowsFromFn(10, 10, (x, y) => (x >= 4 && x < 6 && y >= 4 && y < 6 ? 1 : 0)), flatTrace);
+      const sqShape = sq.shapes.find((s) => s.regionId === 1);
+      assert('CornerDetector: tiny 2x2 square preserves area without Taubin collapse',
+        sqShape && Math.abs(sqShape.area - 4) < 0.5,
+        `area=${sqShape && sqShape.area.toFixed(2)}`);
+    }
 }
 
 globalThis.VectorizerTestSuite = VectorizerTestSuite;
