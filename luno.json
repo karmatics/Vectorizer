@@ -1,0 +1,51 @@
+{
+  "name": "Vectorizer",
+  "version": "1.0.0",
+  "description": "Pure-JS planar SVG vectorizer with OKLab Kuwahara smoothing, 4-connected watershed, Ward MergeTree detail slider, and shared-edge cubic Bezier fitting.",
+  "type": "luno-web-app",
+  "mainClass": "Vectorizer",
+  "entrypoint": {
+    "file": "js/Vectorizer.js",
+    "class": "Vectorizer",
+    "method": "run"
+  },
+  "main": [
+    "js/core/VectorizerOptions.js",
+    "js/util/MinHeap.js",
+    "js/util/UnionFind.js",
+    "js/color/ColorConverter.js",
+    "js/data/LabImage.js",
+    "js/data/LabelMap.js",
+    "js/data/RegionGraph.js",
+    "js/data/MergeTree.js",
+    "js/data/ChainGraph.js",
+    "js/prep/Upscaler.js",
+    "js/prep/KuwaharaFilter.js",
+    "js/segment/WatershedSegmenter.js",
+    "js/segment/RegionGraphBuilder.js",
+    "js/segment/RegionMerger.js",
+    "js/trace/BoundaryTracer.js",
+    "js/trace/ChainSmoother.js",
+    "js/trace/CornerDetector.js",
+    "js/trace/BezierFitter.js",
+    "js/trace/ChainFitter.js",
+    "js/trace/OutlineAssembler.js",
+    "js/output/SvgWriter.js",
+    "js/core/VectorizerPipeline.js",
+    "js/core/VectorizerClient.js",
+    "js/dev/Evaluator.js",
+    "js/dev/VectorizerTestSuite.js",
+    "js/Vectorizer.js"
+  ],
+  "library": [
+    "DomBasics.js",
+    "UITools.js"
+  ],
+  "styles": [
+    "css/basicsWithDialogBox.css"
+  ],
+  "processedCountSinceCheckpoint": 0,
+  "changedMethods": {},
+  "lastCheckpointTime": "2026-12-12T07:52:30.680Z",
+  "pendingCheckpointDescription": "Phase 4: VectorizerPipeline (10-stage cache), VectorizerWorker, VectorizerClient, Evaluator, and VectorizerTestSuite"
+}

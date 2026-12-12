@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vectorizer — Luno Pure-JS Architecture & Build Spec</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #121826;
+      --border: #243044;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --pink: #f472b6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px 20px 64px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1020px; margin: 0 auto; }
+    h1 { margin: 0 0 8px; color: #f8fafc; font-size: 1.9rem; }
+    h2 {
+      margin: 28px 0 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+      color: var(--accent);
+      font-size: 1.25rem;
+    }
+    h3 { margin: 18px 0 6px; color: #f1f5f9; font-size: 1.02rem; }
+    p, li { color: var(--text); }
+    .subtitle { color: var(--muted); margin: 0 0 20px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin: 14px 0;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 12px;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.88em;
+      background: #0a101d;
+      color: #7dd3fc;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    pre {
+      background: #070b12;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.84rem;
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0;
+      font-size: 0.9rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { color: var(--accent); font-weight: 700; background: #0e1420; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      font-family: ui-monospace, monospace;
+    }
+    .b-todo { background: #1e293b; color: #94a3b8; border: 1px solid #334155; }
+    .b-done { background: #064e3b; color: #34d399; border: 1px solid #059669; }
+    .b-warn { background: #451a03; color: #fbbf24; border: 1px solid #b45309; }
+    .callout {
+      border-left: 3px solid var(--amber);
+      background: rgba(251, 191, 36, 0.06);
+      padding: 10px 14px;
+      border-radius: 0 8px 8px 0;
+      margin: 12px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Vectorizer — Pure-JS Planar SVG Vectorizer</h1>
+    <p class="subtitle">
+      Luno-native living architecture &amp; build specification. Produces clean, gap-free, shared-edge Bézier SVGs from raster images (especially posterized / Nano Banana artwork &amp; photos) with an instant merge-tree detail slider and direct handoff to <strong>Luno SVG Lab</strong>.
+    </p>
+
+    <h2>1. Luno Conventions &amp; Adaptations</h2>
+    <div class="card">
+      <ul>
+        <li><strong>Strict 1 Class Per File:</strong> Every JS file defines exactly one ES6 class whose name matches the file name (<code>ClassName.js</code> &rarr; <code>class ClassName</code>). All logic lives inside class methods (no stray top-level helper functions).</li>
+        <li><strong>Classic Global + CommonJS Exports (No Bundler / No TypeScript):</strong> Every class file ends with:
+          <pre>globalThis.ClassName = ClassName;
+if (typeof module !== 'undefined' &amp;&amp; module.exports) module.exports = ClassName;</pre>
+          This ensures every class works identically via <code>LunoLoader</code> (<code>luno.json</code>), Web Worker <code>importScripts()</code>, Luno's AST method patcher, and instant Node.js unit tests via <code>RUN: SERVER</code>.
+        </li>
+        <li><strong>Entrypoint Separation:</strong> <code>Vectorizer/js/Vectorizer.js</code> (<code>class Vectorizer</code>) remains the Luno web app UI entrypoint (<code>run(env)</code>). The pure-JS pipeline orchestrator is <code>js/core/VectorizerPipeline.js</code>, and the worker entry is <code>js/core/VectorizerWorker.js</code> (<code>class VectorizerWorker</code> with <code>static attach(scope)</code>).</li>
+        <li><strong>Data &amp; Coordinates:</strong> All pixel/region data lives in typed arrays (<code>Float32Array</code> for OKLab planes, <code>Float64Array</code> for SATs &amp; region sums, <code>Int32Array</code> for labels/indices). Colors are OKLab internally; <strong>&Delta;E = Euclidean OKLab distance &times; 100</strong>. Working coordinates use the upscaled pixel-corner lattice <code>(0..W, 0..H)</code>; <code>SvgWriter</code> divides by <code>scale</code>.</li>
+        <li><strong>Worker-Safe Core:</strong> No pipeline class touches the DOM. Only <code>Evaluator</code> and <code>Vectorizer</code> (UI) use Canvas/DOM APIs.</li>
+        <li><strong>Small Replaceable Methods:</strong> Each stage exposes one entry method (<code>run(...)</code>) delegating to clean <code>_helper</code> methods (~40 lines max) passing typed arrays explicitly with no hidden mutable state.</li>
+      </ul>
+    </div>
+
+    <h2>2. Data Flow</h2>
+    <pre>ImageData
+  -&gt; ColorConverter.fromImageData() -&gt; LabImage (OKLab Float32 planes)
+  -&gt; Upscaler.run()                 -&gt; LabImage (Catmull-Rom upscaled, auto-capped to maxWorkingPixels)
+  -&gt; KuwaharaFilter.run()           -&gt; LabImage (4-quadrant Float64 SAT edge-preserving smooth)
+  -&gt; WatershedSegmenter.run()       -&gt; LabelMap (4-connected Sobel gradient + 1024-bucket flood)
+  -&gt; RegionGraphBuilder.run()       -&gt; RegionGraph (SoA area/sums + adjacency Maps)
+  -&gt; RegionMerger.run()             -&gt; MergeTree (Phase A minArea absorb + Phase B Ward heap)
+  -&gt; MergeTree.cut(threshold)       -&gt; LabelMap (final) + per-region OKLab mean colors
+  -&gt; BoundaryTracer.run()           -&gt; ChainGraph (crack edges, deg&gt;=3 junctions, chains, 4-dir slots)
+  -&gt; ChainFitter.run()              -&gt; fitted cubic Bezier segments per shared chain
+  -&gt; OutlineAssembler.run()         -&gt; Shape[] (4-conn clockwise loop link, outer loop, area-desc painter order)
+  -&gt; SvgWriter.run()                -&gt; standalone SVG string (original viewBox + seamStroke)</pre>
+
+    <h2>3. Directory Layout (27 Classes)</h2>
+    <pre>Vectorizer/
+  index.html
+  luno.json
+  VECTORIZER_SPEC.html
+  css/basicsWithDialogBox.css
+  js/
+    Vectorizer.js                 App UI entrypoint (drop/paste, presets, live detail slider, preview, SVG Lab handoff)
+    core/
+      VectorizerOptions.js        static defaults, presets ('flat'|'photo'), deep merge, detail-&gt;threshold, stageKey
+      VectorizerPipeline.js       orchestrator + 10-stage dirty-key cache (prepare..write)
+      VectorizerWorker.js         Worker class (importScripts loader + cooperative stage cancellation)
+      VectorizerClient.js         main-thread Worker owner (Buffer transfer, stale-id drop, main-thread fallback)
+    util/
+      MinHeap.js                  parallel-array binary min-heap (cost, a, b, verA, verB; zero heap objects)
+      UnionFind.js                Int32 disjoint-set with path compression
+    color/
+      ColorConverter.js           static sRGB-&gt;linear 256-LUT, fromImageData, rgbToOklab, oklabToHex
+    data/
+      LabImage.js                 width, height, planar Float32Array L, a, b, clone()
+      LabelMap.js                 width, height, Int32Array labels, count, compact(), remap(), areas(), computeColors()
+      RegionGraph.js              SoA area/sumL/sumA/sumB/alive/version/nodeId + adj[] Map, mergeInto(), wardCost()
+      MergeTree.js                childA/childB Int32Array, monotone cost Float64Array, record(), mergeCountAt(), cut()
+      ChainGraph.js               width, height, junctions, chains[], slots table
+    prep/
+      Upscaler.js                 Catmull-Rom bicubic resample per plane + static fitScale()
+      KuwaharaFilter.js           4-quadrant Float64 SATs (L, a, b, L^2), clipped border stats, lowest-variance pass
+    segment/
+      WatershedSegmenter.js       Sobel OKLab gradient (DeltaE), 4-conn flat-zone seeds, 1024-bucket flood
+      RegionGraphBuilder.js       right/down neighbor scan -&gt; RegionGraph
+      RegionMerger.js             Phase A minArea absorb (cost 0) + Phase B Ward heap -&gt; MergeTree
+    trace/
+      BoundaryTracer.js           (W+1)x(H+1) crack-edge bitsets, deg&gt;=3 junctions, chain walk, 4-dir slots
+      ChainSmoother.js            static Taubin smoother (lambda=0.5, mu=-0.53) with pinned ends
+      CornerDetector.js           static pre-smoothed copy (3 passes), turn angles, non-max suppression
+      BezierFitter.js             static Schneider cubic fit, chord params, Newton-Raphson reparam, reverse()
+      ChainFitter.js              corner split, pinned smooth, end tangents, closed no-corner cyclic fit
+      OutlineAssembler.js         clockwise slot linking, outer loop selection, enclosed-area descending sort
+    output/
+      SvgWriter.js                viewBox, optional bg rect, fill+seamStroke, straight-chord L optimization
+    dev/
+      Evaluator.js                main-thread SVG rasterizer, mean/p95 DeltaE, SSIM, DeltaE heatmap canvas
+      VectorizerTestSuite.js      synthetic Node &amp; browser verification suite (7+ core geometric fixtures)</pre>
+
+    <h2>4. Default Options &amp; Presets</h2>
+    <pre>{
+  scale: 2,                    // working upscale; auto-reduced to fit maxWorkingPixels
+  maxWorkingPixels: 4000000,
+  background: '#ffffff',       // alpha composited onto this color
+  smooth:  { radius: 3, passes: 1 },         // passes: 0 disables Kuwahara
+  segment: { markerGradient: 1.0 },          // DeltaE flat-zone seed threshold
+  merge:   { minArea: 12, referenceArea: 1000, areaExponent: 1.0 }, // original-res px
+  detail:  0.5,                // 0..1 -&gt; mergeDeltaE (exponential: 24 at 0, 1.5 at 1)
+  trace:   { cornerWindow: 4, cornerAngle: 55, smoothIterations: 12, fitTolerance: 0.7 },
+  output:  { precision: 1, seamStroke: 0.6, backgroundRect: true }
+}</pre>
+    <ul>
+      <li><strong><code>flat</code> preset:</strong> Tuned for already-posterized artwork (e.g. Nano Banana / flat vector-style images) — lighter/disabled Kuwahara (<code>passes: 0</code> or <code>radius: 2, passes: 1</code>) and crisp <code>markerGradient: 0.6</code>.</li>
+      <li><strong><code>photo</code> preset:</strong> Stronger edge-preserving smoothing (<code>radius: 4, passes: 2</code>) and higher merge regularization for photographic gradients.</li>
+    </ul>
+
+    <h2>5. Critical Mathematical &amp; Algorithmic Invariants</h2>
+    <div class="callout">
+      <strong>Easy-to-get-wrong details (verify in unit tests):</strong>
+      <ul>
+        <li><strong>Float64 SATs in <code>KuwaharaFilter</code>:</strong> Float32 summed-area tables suffer catastrophic cancellation and visible banding at 4MP. Always use <code>Float64Array</code> for <code>satL, satA, satB, satL2</code>.</li>
+        <li><strong>Strict 4-Connectivity Everywhere:</strong> Flood, adjacency building, region merging, and clockwise slot linking MUST all be 4-connected. Mixing 4- and 8-connectivity breaks checkerboard vertices and outline assembly.</li>
+        <li><strong>Lazy Stale Heap Entries:</strong> In <code>RegionMerger</code>, never delete from the middle of <code>MinHeap</code>. Stamp <code>versionA, versionB</code> into parallel arrays and skip stale pops.</li>
+        <li><strong>Monotone MergeTree Costs:</strong> Ward merge costs are not strictly monotone. Store <code>effectiveCost = Math.max(prevMaxCost, cost)</code> so binary search in <code>mergeCountAt(threshold)</code> never references uncreated child nodes.</li>
+        <li><strong>Pinned Junction &amp; Corner Endpoints:</strong> Shared chain endpoints at junctions and corners remain pinned during Taubin smoothing and Bézier fitting so adjacent shapes meet seamlessly.</li>
+        <li><strong>Enclosed Area Painter Sort + Seam Stroke:</strong> Sort shapes by <em>outer-loop enclosed area descending</em> (not pixel count) so thin rings draw before enclosed islands; stroke each shape with its own fill color at <code>seamStroke</code> width and round join to eliminate hairline anti-aliasing gaps.</li>
+        <li><strong>Scale-Adjusted Areas:</strong> <code>minArea</code> and <code>referenceArea</code> are specified in original-resolution pixels and scaled by <code>scale * scale</code> internally.</li>
+      </ul>
+    </div>
+
+    <h2>6. Phased Build Roadmap</h2>
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 110px;">Phase</th>
+          <th>Classes &amp; Deliverables</th>
+          <th style="width: 180px;">Verification Gate</th>
+          <th style="width: 90px;">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Phase 0</strong><br>Spec &amp; Plan</td>
+          <td><code>VECTORIZER_SPEC.html</code>, workspace recon, <code>luno.json</code> alignment</td>
+          <td>Starter app verified &amp; spec saved</td>
+          <td><span class="badge b-done">DONE</span></td>
+        </tr>
+        <tr>
+          <td><strong>Phase 1</strong><br>Core, Data &amp; Prep</td>
+          <td><code>VectorizerOptions</code>, <code>MinHeap</code>, <code>UnionFind</code>, <code>ColorConverter</code>, <code>LabImage</code>, <code>LabelMap</code>, <code>Upscaler</code>, <code>KuwaharaFilter</code></td>
+          <td>Node tests: OKLab round-trip, heap order, SAT precision, scale clamping</td>
+          <td><span class="badge b-todo">NEXT</span></td>
+        </tr>
+        <tr>
+          <td><strong>Phase 2</strong><br>Segment &amp; Merge</td>
+          <td><code>WatershedSegmenter</code>, <code>RegionGraph</code>, <code>RegionGraphBuilder</code>, <code>MergeTree</code>, <code>RegionMerger</code></td>
+          <td>Node tests: flat rects, checkerboard 4-conn, island merge tree &amp; instant re-cut</td>
+          <td><span class="badge b-todo">TODO</span></td>
+        </tr>
+        <tr>
+          <td><strong>Phase 3</strong><br>Trace &amp; Output</td>
+          <td><code>ChainGraph</code>, <code>BoundaryTracer</code>, <code>ChainSmoother</code>, <code>CornerDetector</code>, <code>BezierFitter</code>, <code>ChainFitter</code>, <code>OutlineAssembler</code>, <code>SvgWriter</code></td>
+          <td>Node tests: deg-3/4 junctions, thin 1-2px line, straight diagonal (1 <code>L</code>), circle fit, island painter order</td>
+          <td><span class="badge b-todo">TODO</span></td>
+        </tr>
+        <tr>
+          <td><strong>Phase 4</strong><br>Pipeline, Worker &amp; Evaluator</td>
+          <td><code>VectorizerPipeline</code>, <code>VectorizerWorker</code>, <code>VectorizerClient</code>, <code>Evaluator</code>, <code>VectorizerTestSuite</code></td>
+          <td>Cached stage dirty-check test (<code>detail</code> re-cuts only from stage <code>cut</code>) + full synthetic suite green</td>
+          <td><span class="badge b-todo">TODO</span></td>
+        </tr>
+        <tr>
+          <td><strong>Phase 5</strong><br>Interactive App UI &amp; SVG Lab Bridge</td>
+          <td><code>Vectorizer.js</code> UI (drop/paste image, <code>flat</code>/<code>photo</code> presets, live <code>detail</code> slider, Ref/SVG/Diff split preview, timing stats, copy/save SVG, 1-click Send to Luno SVG Lab)</td>
+          <td>Live browser test on Mustang image + parameter tuning via <code>Evaluator</code></td>
+          <td><span class="badge b-todo">TODO</span></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>7. Required Synthetic Unit Test Fixtures</h2>
+    <div class="grid">
+      <div class="card"><strong>1. Two Flat Rectangles:</strong> Chains meet at exactly 2 junctions; zero interior cracks.</div>
+      <div class="card"><strong>2. Three Regions Meeting:</strong> Produces a clean degree-3 junction with 3 shared chains.</div>
+      <div class="card"><strong>3. Checkerboard:</strong> Degree-4 junction preserves strict 4-connectivity during clockwise slot linking.</div>
+      <div class="card"><strong>4. Island Inside Region:</strong> Inner hole loop is dropped; island draws on top via enclosed-area sort.</div>
+      <div class="card"><strong>5. Thin 1–2px Line:</strong> Survives upscaling, Taubin smoothing, and tracing without collapsing.</div>
+      <div class="card"><strong>6. Straight Diagonal Edge:</strong> Fits as a single <code>L</code> command (chord-error shortcut).</div>
+      <div class="card"><strong>7. Circle Fixture:</strong> Fits with few cubic segments and negligible area shrinkage.</div>
+    </div>
+  </div>
+</body>
+</html>
