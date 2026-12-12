@@ -12,13 +12,15 @@ class CornerDetector {
         return all;
       }
 
-      // 3 passes kill pixel staircases while keeping closely spaced 90-degree corners sharp
-      const prePasses = n <= 8 ? 1 : 3;
-      const smoothed = globalThis.ChainSmoother.run(pts, prePasses, !closed, closed);
+      // Tiny closed loops (<=10 verts, e.g. 2x2 or 3x1) stay unsmoothed with kShort=1 so exact corners win over edge midpoints.
+      // Larger chains use 5 Taubin pre-passes to suppress 1x/2x pixel staircases on smooth curves while keeping true corners.
+      const prePasses = (closed && n <= 10) ? 0 : (n <= 14 ? 2 : 5);
+      const smoothed = prePasses > 0 ? globalThis.ChainSmoother.run(pts, prePasses, !closed, closed) : pts;
+
       const k = closed
         ? Math.min(window, Math.max(1, Math.floor(n / 4)))
         : Math.min(window, Math.max(1, Math.floor((n - 1) / 2)));
-      const kShort = Math.max(1, Math.min(2, k));
+      const kShort = (closed && n <= 10) ? 1 : Math.max(1, Math.min(2, k));
 
       const angles = new Float32Array(n);
       const start = closed ? 0 : 1;
@@ -35,7 +37,7 @@ class CornerDetector {
         }
       }
 
-      const suppressRadius = Math.max(1, Math.min(k - (closed && n <= 8 ? 1 : 0), Math.floor(window / 2)));
+      const suppressRadius = (closed && n <= 10) ? 1 : Math.max(1, Math.min(window, k - 1, 2));
       return CornerDetector._suppressNonMax(angles, n, suppressRadius, angleDeg, closed);
     }
   static _turnAngle(pts, n, i, k, closed) {

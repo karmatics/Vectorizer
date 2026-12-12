@@ -23,7 +23,7 @@ class VectorizerOptions {
           segment: { markerGradient: 0.6, seedDeviation: 2.5 },
           merge: { minArea: 8, referenceArea: 1000, areaExponent: 0.5, maxDeltaE: 26 },
           detail: 0.65,
-          trace: { cornerWindow: 4, cornerAngle: 55, smoothIterations: 12, fitTolerance: 0.7 }
+          trace: { cornerWindow: 4, cornerAngle: 55, smoothIterations: 16, fitTolerance: 0.9 }
         });
       }
       if (key === 'photo') {
