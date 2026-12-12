@@ -32,6 +32,7 @@
     "js/trace/OutlineAssembler.js",
     "js/output/SvgWriter.js",
     "js/core/VectorizerPipeline.js",
+    "js/core/VectorizerWorker.js",
     "js/core/VectorizerClient.js",
     "js/dev/Evaluator.js",
     "js/dev/VectorizerTestSuite.js",
@@ -47,5 +48,5 @@
   "processedCountSinceCheckpoint": 0,
   "changedMethods": {},
   "lastCheckpointTime": "2026-12-12T07:52:30.680Z",
-  "pendingCheckpointDescription": "Phase 4: VectorizerPipeline (10-stage cache), VectorizerWorker, VectorizerClient, Evaluator, and VectorizerTestSuite"
+  "pendingCheckpointDescription": "Quality pass: Ward ceiling + exponent, seed deviation cap, clamped upscaler, colour-aware Kuwahara, adaptive seam stroke, request coalescing client, stale-cache fix, 7 geometric fixtures + regression tests"
 }

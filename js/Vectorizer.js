@@ -305,51 +305,54 @@ class Vectorizer {
         this._stageRO.observe(this.stageWrap);
       }
     }
+
   _buildAdvancedPanel() {
-    this._advInputs = {};
-    const panel = makeElement('div', { className: 'vz-adv hidden' },
-      makeElement('div', { style: { color: '#38bdf8', fontWeight: '700', fontSize: '12px', borderBottom: '1px solid #243044', paddingBottom: '6px' } }, '⚙️ Pipeline Parameters')
-    );
-
-    const addRange = (key, label, min, max, step, getVal, setPatch) => {
-      const valSpan = makeElement('span', { style: { color: '#7dd3fc' } }, String(getVal()));
-      const inp = makeElement('input', {
-        type: 'range',
-        min,
-        max,
-        step,
-        value: getVal(),
-        oninput: (e) => {
-          const v = Number(e.target.value);
-          valSpan.textContent = String(v);
-          const patch = setPatch(v);
-          this.options = globalThis.VectorizerOptions.merge(this.options, patch);
-          this._scheduleUpdate(patch, 90);
-        }
-      });
-      this._advInputs[key] = { inp, valSpan, getVal };
-      panel.appendChild(
-        makeElement('div', { className: 'vz-field' },
-          makeElement('div', { className: 'vz-field-top' }, makeElement('span', {}, label), valSpan),
-          inp
-        )
+      this._advInputs = {};
+      const panel = makeElement('div', { className: 'vz-adv hidden' },
+        makeElement('div', { style: { color: '#38bdf8', fontWeight: '700', fontSize: '12px', borderBottom: '1px solid #243044', paddingBottom: '6px' } }, '⚙️ Pipeline Parameters')
       );
-    };
 
-    addRange('scale', 'Working Scale', 1, 3, 1, () => this.options.scale, (v) => ({ scale: v }));
-    addRange('passes', 'Kuwahara Passes', 0, 4, 1, () => this.options.smooth.passes, (v) => ({ smooth: { passes: v } }));
-    addRange('radius', 'Kuwahara Radius', 1, 8, 1, () => this.options.smooth.radius, (v) => ({ smooth: { radius: v } }));
-    addRange('markerGrad', 'Seed Gradient ΔE', 0.2, 4.0, 0.2, () => this.options.segment.markerGradient, (v) => ({ segment: { markerGradient: v } }));
-    addRange('minArea', 'Min Area (px)', 0, 80, 2, () => this.options.merge.minArea, (v) => ({ merge: { minArea: v } }));
-    addRange('cornerAngle', 'Corner Angle (°)', 25, 110, 5, () => this.options.trace.cornerAngle, (v) => ({ trace: { cornerAngle: v } }));
-    addRange('smoothIter', 'Taubin Smooth', 0, 24, 1, () => this.options.trace.smoothIterations, (v) => ({ trace: { smoothIterations: v } }));
-    addRange('fitTol', 'Fit Tolerance', 0.2, 2.5, 0.1, () => this.options.trace.fitTolerance, (v) => ({ trace: { fitTolerance: v } }));
-    addRange('seamStroke', 'Seam Stroke', 0, 2.0, 0.1, () => this.options.output.seamStroke, (v) => ({ output: { seamStroke: v } }));
-    addRange('precision', 'Coord Precision', 0, 3, 1, () => this.options.output.precision, (v) => ({ output: { precision: v } }));
+      const addRange = (key, label, min, max, step, getVal, setPatch) => {
+        const valSpan = makeElement('span', { style: { color: '#7dd3fc' } }, String(getVal()));
+        const inp = makeElement('input', {
+          type: 'range',
+          min,
+          max,
+          step,
+          value: getVal(),
+          oninput: (e) => {
+            const v = Number(e.target.value);
+            valSpan.textContent = String(v);
+            const patch = setPatch(v);
+            this.options = globalThis.VectorizerOptions.merge(this.options, patch);
+            this._scheduleUpdate(patch, 90);
+          }
+        });
+        this._advInputs[key] = { inp, valSpan, getVal };
+        panel.appendChild(
+          makeElement('div', { className: 'vz-field' },
+            makeElement('div', { className: 'vz-field-top' }, makeElement('span', {}, label), valSpan),
+            inp
+          )
+        );
+      };
 
-    return panel;
-  }
+      addRange('scale', 'Working Scale', 1, 3, 1, () => this.options.scale, (v) => ({ scale: v }));
+      addRange('passes', 'Kuwahara Passes', 0, 4, 1, () => this.options.smooth.passes, (v) => ({ smooth: { passes: v } }));
+      addRange('radius', 'Kuwahara Radius', 1, 8, 1, () => this.options.smooth.radius, (v) => ({ smooth: { radius: v } }));
+      addRange('markerGrad', 'Seed Gradient ΔE', 0.2, 4.0, 0.2, () => this.options.segment.markerGradient, (v) => ({ segment: { markerGradient: v } }));
+      addRange('seedDev', 'Seed Deviation ΔE (0=off)', 0, 8, 0.5, () => this.options.segment.seedDeviation, (v) => ({ segment: { seedDeviation: v } }));
+      addRange('minArea', 'Min Area (px)', 0, 80, 2, () => this.options.merge.minArea, (v) => ({ merge: { minArea: v } }));
+      addRange('areaExp', 'Area Exponent', 0.2, 1.5, 0.1, () => this.options.merge.areaExponent, (v) => ({ merge: { areaExponent: v } }));
+      addRange('maxDE', 'Merge Ceiling ΔE', 4, 60, 1, () => this.options.merge.maxDeltaE, (v) => ({ merge: { maxDeltaE: v } }));
+      addRange('cornerAngle', 'Corner Angle (°)', 25, 110, 5, () => this.options.trace.cornerAngle, (v) => ({ trace: { cornerAngle: v } }));
+      addRange('smoothIter', 'Taubin Smooth', 0, 24, 1, () => this.options.trace.smoothIterations, (v) => ({ trace: { smoothIterations: v } }));
+      addRange('fitTol', 'Fit Tolerance', 0.2, 2.5, 0.1, () => this.options.trace.fitTolerance, (v) => ({ trace: { fitTolerance: v } }));
+      addRange('seamStroke', 'Seam Stroke', 0, 2.0, 0.1, () => this.options.output.seamStroke, (v) => ({ output: { seamStroke: v } }));
+      addRange('precision', 'Coord Precision', 0, 3, 1, () => this.options.output.precision, (v) => ({ output: { precision: v } }));
 
+      return panel;
+    }
   _syncAdvancedUI() {
     if (!this._advInputs) return;
     for (const entry of Object.values(this._advInputs)) {
@@ -795,15 +798,21 @@ class Vectorizer {
     });
   }
 
-  _runSelfTests() {
-    try {
-      const res = globalThis.VectorizerTestSuite.runAll();
-      this._setStatus(`🧪 Self-Test Suite: ${res.passed}/${res.passed} PASSED!`, '#34d399');
-    } catch (err) {
-      this._setStatus(`🧪 Self-Test FAILED: ${err.message}`, '#f87171');
+  async _runSelfTests() {
+      this._setStatus('🧪 Running self-test suite...', '#38bdf8');
+      try {
+        const res = await globalThis.VectorizerTestSuite.runAll();
+        if (res.allGreen) {
+          this._setStatus(`🧪 Self-Test Suite: ${res.passed}/${res.total} PASSED!`, '#34d399');
+        } else {
+          const failed = res.results.filter((r) => !r.pass);
+          console.warn('[Vectorizer] Self-test failures:', failed);
+          this._setStatus(`🧪 ${res.passed}/${res.total} passed. FAILED: ${failed.map((f) => f.name).join(' | ')}`, '#f87171');
+        }
+      } catch (err) {
+        this._setStatus(`🧪 Self-Test crashed: ${err.message}`, '#f87171');
+      }
     }
-  }
-
   _setStatus(msg, color = '#94a3b8') {
     if (!this.statusLeft) return;
     this.statusLeft.textContent = msg;
@@ -887,52 +896,57 @@ class Vectorizer {
     }
 
   _togglePopout() {
-      if (this.isPoppedOut) {
-        this._closePopoutDialog();
-        return;
+        if (this.isPoppedOut) {
+          this._closePopoutDialog();
+          return;
+        }
+        if (!this.sourceImageData) {
+          this._setStatus('Load or paste an image first before popping out the preview.', '#fbbf24');
+          return;
+        }
+        if (typeof UITools === 'undefined' || typeof UITools.makeDialog !== 'function') {
+          this._setStatus('UITools.makeDialog is unavailable in this environment.', '#f87171');
+          return;
+        }
+
+        this.isPoppedOut = true;
+        this.stageWrap.classList.add('collapsed');
+        this.rootEl.classList.add('popped-out');
+        this.popoutBtn.textContent = '📥 Dock';
+        this.popoutBtn.classList.add('active');
+
+        // UITools strips every attribute (class and style included) from the element it receives as
+        // contentElement, so the centering host lives in a child and the dialog gets a plain outer div.
+        this._popoutHostEl = makeElement('div', {
+          className: 'vz-popout-host',
+          style: { position: 'absolute', top: '0', left: '0', right: '0', bottom: '0' }
+        });
+        this._popoutHostEl.appendChild(this.viewerEl);
+        const dialogContent = makeElement('div', {}, this._popoutHostEl);
+
+        const dlgW = Math.min(window.innerWidth - 40, Math.max(640, Math.round(window.innerWidth * 0.86)));
+        const dlgH = Math.min(window.innerHeight - 130, Math.max(420, Math.round(window.innerHeight * 0.74)));
+
+        this._popoutDialog = UITools.makeDialog({
+          env: this.env,
+          title: `⚡ Vectorizer Preview — ${this.sourceName || 'Image'}`,
+          size: [dlgW, dlgH],
+          position: [Math.max(12, Math.round((window.innerWidth - dlgW) / 2)), 112],
+          noPadding: true,
+          contentElement: dialogContent,
+          onResize: () => this._fitViewerToHost(),
+          onGeometryChange: () => this._fitViewerToHost(),
+          onClose: () => this._dockBackInline()
+        });
+
+        if (typeof ResizeObserver !== 'undefined') {
+          this._popoutRO = new ResizeObserver(() => this._fitViewerToHost());
+          this._popoutRO.observe(this._popoutHostEl);
+        }
+
+        setTimeout(() => this._fitViewerToHost(), 30);
+        this._setStatus('Popped preview out into a resizable dialog — drag any edge/corner to scale, or close to dock back.', '#38bdf8');
       }
-      if (!this.sourceImageData) {
-        this._setStatus('Load or paste an image first before popping out the preview.', '#fbbf24');
-        return;
-      }
-      if (typeof UITools === 'undefined' || typeof UITools.makeDialog !== 'function') {
-        this._setStatus('UITools.makeDialog is unavailable in this environment.', '#f87171');
-        return;
-      }
-
-      this.isPoppedOut = true;
-      this.stageWrap.classList.add('collapsed');
-      this.rootEl.classList.add('popped-out');
-      this.popoutBtn.textContent = '📥 Dock';
-      this.popoutBtn.classList.add('active');
-
-      this._popoutHostEl = makeElement('div', { className: 'vz-popout-host' });
-      this._popoutHostEl.appendChild(this.viewerEl);
-
-      const dlgW = Math.min(window.innerWidth - 40, Math.max(640, Math.round(window.innerWidth * 0.86)));
-      const dlgH = Math.min(window.innerHeight - 130, Math.max(420, Math.round(window.innerHeight * 0.74)));
-
-      this._popoutDialog = UITools.makeDialog({
-        env: this.env,
-        title: `⚡ Vectorizer Preview — ${this.sourceName || 'Image'}`,
-        size: [dlgW, dlgH],
-        position: [Math.max(12, Math.round((window.innerWidth - dlgW) / 2)), 112],
-        noPadding: true,
-        contentElement: this._popoutHostEl,
-        onResize: () => this._fitViewerToHost(),
-        onGeometryChange: () => this._fitViewerToHost(),
-        onClose: () => this._dockBackInline()
-      });
-
-      if (typeof ResizeObserver !== 'undefined') {
-        this._popoutRO = new ResizeObserver(() => this._fitViewerToHost());
-        this._popoutRO.observe(this._popoutHostEl);
-      }
-
-      setTimeout(() => this._fitViewerToHost(), 30);
-      this._setStatus('Popped preview out into a resizable dialog — drag any edge/corner to scale, or close to dock back.', '#38bdf8');
-    }
-
   _closePopoutDialog() {
       if (this._popoutDialog && typeof this._popoutDialog.close === 'function') {
         const dlg = this._popoutDialog;

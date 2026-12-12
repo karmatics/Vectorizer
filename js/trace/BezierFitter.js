@@ -1,13 +1,50 @@
 class BezierFitter {
-  static fit(pts, tan0, tan1, tolerance = 0.7) {
-    const n = pts.length >> 1;
-    if (n < 2) return new Float32Array(0);
-    const errSq = Math.max(1e-4, tolerance * tolerance);
-    const out = [];
-    BezierFitter._fitCubic(pts, 0, n - 1, tan0, tan1, errSq, out, 0);
-    return new Float32Array(out);
-  }
 
+  static fit(pts, tan0, tan1, tolerance = 0.7) {
+      const n = pts.length >> 1;
+      if (n < 2) return new Float32Array(0);
+
+      // Straight-line shortcut: if every point sits within 0.75 * tolerance of the chord,
+      // emit one flat segment (control points at the thirds) so SvgWriter outputs a clean L
+      if (n > 2) {
+        const x0 = pts[0];
+        const y0 = pts[1];
+        const x1 = pts[(n - 1) << 1];
+        const y1 = pts[((n - 1) << 1) + 1];
+        const dx = x1 - x0;
+        const dy = y1 - y0;
+        const len = Math.hypot(dx, dy);
+        if (len > 1e-6) {
+          const lineTol = tolerance * 0.75;
+          const ux = dx / len;
+          const uy = dy / len;
+          let straight = true;
+          for (let i = 1; i < n - 1; i++) {
+            const px = pts[i << 1] - x0;
+            const py = pts[(i << 1) + 1] - y0;
+            const along = px * ux + py * uy;
+            const off = Math.abs(px * uy - py * ux);
+            if (off > lineTol || along < -lineTol || along > len + lineTol) {
+              straight = false;
+              break;
+            }
+          }
+          if (straight) {
+            return new Float32Array([
+              x0, y0,
+              x0 + dx / 3, y0 + dy / 3,
+              x0 + (2 * dx) / 3, y0 + (2 * dy) / 3,
+              x1, y1
+            ]);
+          }
+        }
+      }
+
+      const errSq = Math.max(1e-4, tolerance * tolerance);
+      const out = [];
+      BezierFitter._fitCubic(pts, 0, n - 1, tan0, tan1, errSq, out, 0);
+      return new Float32Array(out);
+    }
   static reverse(segs) {
     const len = segs.length;
     const out = new Float32Array(len);

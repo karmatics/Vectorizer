@@ -1,41 +1,42 @@
 class VectorizerOptions {
+
   static defaults() {
-    return {
-      scale: 2,
-      maxWorkingPixels: 4000000,
-      background: '#ffffff',
-      smooth: { radius: 3, passes: 1 },
-      segment: { markerGradient: 1.0 },
-      merge: { minArea: 12, referenceArea: 1000, areaExponent: 1.0 },
-      detail: 0.5,
-      trace: { cornerWindow: 4, cornerAngle: 55, smoothIterations: 12, fitTolerance: 0.7 },
-      output: { precision: 1, seamStroke: 0.6, backgroundRect: true }
-    };
-  }
+      return {
+        scale: 2,
+        maxWorkingPixels: 4000000,
+        background: '#ffffff',
+        smooth: { radius: 3, passes: 1 },
+        segment: { markerGradient: 1.0, seedDeviation: 3.0 },
+        merge: { minArea: 12, referenceArea: 1000, areaExponent: 0.6, maxDeltaE: 20 },
+        detail: 0.5,
+        trace: { cornerWindow: 4, cornerAngle: 55, smoothIterations: 12, fitTolerance: 0.7 },
+        output: { precision: 1, seamStroke: 0.5, backgroundRect: true }
+      };
+    }
 
   static preset(name) {
-      const base = VectorizerOptions.defaults();
-      const key = String(name || '').toLowerCase();
-      if (key === 'flat') {
-        return VectorizerOptions.merge(base, {
-          smooth: { radius: 2, passes: 0 },
-          segment: { markerGradient: 0.6 },
-          merge: { minArea: 8, referenceArea: 1000, areaExponent: 1.0 },
-          detail: 0.65,
-          trace: { cornerWindow: 5, cornerAngle: 55, smoothIterations: 12, fitTolerance: 0.7 }
-        });
+        const base = VectorizerOptions.defaults();
+        const key = String(name || '').toLowerCase();
+        if (key === 'flat') {
+          return VectorizerOptions.merge(base, {
+            smooth: { radius: 2, passes: 0 },
+            segment: { markerGradient: 0.6, seedDeviation: 2.5 },
+            merge: { minArea: 8, referenceArea: 1000, areaExponent: 0.5, maxDeltaE: 18 },
+            detail: 0.65,
+            trace: { cornerWindow: 5, cornerAngle: 55, smoothIterations: 12, fitTolerance: 0.7 }
+          });
+        }
+        if (key === 'photo') {
+          return VectorizerOptions.merge(base, {
+            smooth: { radius: 4, passes: 2 },
+            segment: { markerGradient: 1.4, seedDeviation: 3.5 },
+            merge: { minArea: 20, referenceArea: 1200, areaExponent: 0.6, maxDeltaE: 22 },
+            detail: 0.45,
+            trace: { cornerWindow: 5, cornerAngle: 60, smoothIterations: 14, fitTolerance: 0.85 }
+          });
+        }
+        return base;
       }
-      if (key === 'photo') {
-        return VectorizerOptions.merge(base, {
-          smooth: { radius: 4, passes: 2 },
-          segment: { markerGradient: 1.4 },
-          merge: { minArea: 20, referenceArea: 1200, areaExponent: 1.0 },
-          detail: 0.45,
-          trace: { cornerWindow: 5, cornerAngle: 60, smoothIterations: 14, fitTolerance: 0.85 }
-        });
-      }
-      return base;
-    }
   static merge(base, overrides) {
     const src = base ? VectorizerOptions._clone(base) : VectorizerOptions.defaults();
     let merged = src;
@@ -66,38 +67,39 @@ class VectorizerOptions {
   }
 
   static _validate(opt) {
-    const clamp = VectorizerOptions._clamp;
-    opt.scale = clamp(Number(opt.scale), 1, 4, 2);
-    opt.maxWorkingPixels = Math.round(clamp(Number(opt.maxWorkingPixels), 10000, 32000000, 4000000));
-    opt.background = typeof opt.background === 'string' && opt.background.trim() ? opt.background.trim() : '#ffffff';
-    opt.detail = clamp(Number(opt.detail), 0, 1, 0.5);
+      const clamp = VectorizerOptions._clamp;
+      opt.scale = clamp(Number(opt.scale), 1, 4, 2);
+      opt.maxWorkingPixels = Math.round(clamp(Number(opt.maxWorkingPixels), 10000, 32000000, 4000000));
+      opt.background = typeof opt.background === 'string' && opt.background.trim() ? opt.background.trim() : '#ffffff';
+      opt.detail = clamp(Number(opt.detail), 0, 1, 0.5);
 
-    opt.smooth = opt.smooth || {};
-    opt.smooth.radius = Math.round(clamp(Number(opt.smooth.radius), 1, 12, 3));
-    opt.smooth.passes = Math.round(clamp(Number(opt.smooth.passes), 0, 6, 1));
+      opt.smooth = opt.smooth || {};
+      opt.smooth.radius = Math.round(clamp(Number(opt.smooth.radius), 1, 12, 3));
+      opt.smooth.passes = Math.round(clamp(Number(opt.smooth.passes), 0, 6, 1));
 
-    opt.segment = opt.segment || {};
-    opt.segment.markerGradient = clamp(Number(opt.segment.markerGradient), 0, 50, 1.0);
+      opt.segment = opt.segment || {};
+      opt.segment.markerGradient = clamp(Number(opt.segment.markerGradient), 0, 50, 1.0);
+      opt.segment.seedDeviation = clamp(Number(opt.segment.seedDeviation), 0, 50, 3.0);
 
-    opt.merge = opt.merge || {};
-    opt.merge.minArea = clamp(Number(opt.merge.minArea), 0, 100000, 12);
-    opt.merge.referenceArea = clamp(Number(opt.merge.referenceArea), 1, 1000000, 1000);
-    opt.merge.areaExponent = clamp(Number(opt.merge.areaExponent), 0, 3, 1.0);
+      opt.merge = opt.merge || {};
+      opt.merge.minArea = clamp(Number(opt.merge.minArea), 0, 100000, 12);
+      opt.merge.referenceArea = clamp(Number(opt.merge.referenceArea), 1, 1000000, 1000);
+      opt.merge.areaExponent = clamp(Number(opt.merge.areaExponent), 0, 3, 0.6);
+      opt.merge.maxDeltaE = clamp(Number(opt.merge.maxDeltaE), 1, 150, 20);
 
-    opt.trace = opt.trace || {};
-    opt.trace.cornerWindow = Math.round(clamp(Number(opt.trace.cornerWindow), 1, 20, 4));
-    opt.trace.cornerAngle = clamp(Number(opt.trace.cornerAngle), 5, 175, 55);
-    opt.trace.smoothIterations = Math.round(clamp(Number(opt.trace.smoothIterations), 0, 60, 12));
-    opt.trace.fitTolerance = clamp(Number(opt.trace.fitTolerance), 0.05, 20, 0.7);
+      opt.trace = opt.trace || {};
+      opt.trace.cornerWindow = Math.round(clamp(Number(opt.trace.cornerWindow), 1, 20, 4));
+      opt.trace.cornerAngle = clamp(Number(opt.trace.cornerAngle), 5, 175, 55);
+      opt.trace.smoothIterations = Math.round(clamp(Number(opt.trace.smoothIterations), 0, 60, 12));
+      opt.trace.fitTolerance = clamp(Number(opt.trace.fitTolerance), 0.05, 20, 0.7);
 
-    opt.output = opt.output || {};
-    opt.output.precision = Math.round(clamp(Number(opt.output.precision), 0, 4, 1));
-    opt.output.seamStroke = clamp(Number(opt.output.seamStroke), 0, 5, 0.6);
-    opt.output.backgroundRect = opt.output.backgroundRect !== false;
+      opt.output = opt.output || {};
+      opt.output.precision = Math.round(clamp(Number(opt.output.precision), 0, 4, 1));
+      opt.output.seamStroke = clamp(Number(opt.output.seamStroke), 0, 5, 0.5);
+      opt.output.backgroundRect = opt.output.backgroundRect !== false;
 
-    return opt;
-  }
-
+      return opt;
+    }
   static _clamp(val, min, max, fallback) {
     if (!Number.isFinite(val)) return fallback;
     if (val < min) return min;
