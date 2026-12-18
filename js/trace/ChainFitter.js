@@ -1,13 +1,21 @@
 class ChainFitter {
-  static run(chainGraph, traceOpts = {}) {
-    const chains = chainGraph.chains;
-    const fitted = new Array(chains.length);
-    for (let i = 0; i < chains.length; i++) {
-      fitted[chains[i].id] = ChainFitter._fitChain(chains[i], traceOpts);
-    }
-    return fitted;
-  }
 
+  static run(chainGraph, traceOpts = {}) {
+      const chains = chainGraph.chains || [];
+      const fitted = new Array(chains.length);
+      for (let i = 0; i < chains.length; i++) {
+        fitted[chains[i].id] = ChainFitter._fitChain(chains[i], traceOpts);
+      }
+      if (chainGraph.strokeChains) {
+        const strokeChains = chainGraph.strokeChains;
+        const strokeFitted = new Array(strokeChains.length);
+        for (let i = 0; i < strokeChains.length; i++) {
+          strokeFitted[i] = ChainFitter._fitChain(strokeChains[i], traceOpts);
+        }
+        return { fitted, strokeFitted };
+      }
+      return fitted;
+    }
   static _fitChain(chain, traceOpts) {
     const corners = globalThis.CornerDetector.run(chain.pts, chain.closed, traceOpts);
     const iters = traceOpts.smoothIterations !== undefined ? traceOpts.smoothIterations : 12;
@@ -154,6 +162,14 @@ class ChainFitter {
     }
     return out;
   }
+
+  static fitStrokes(strokeChains, traceOpts = {}) {
+      const out = new Array(strokeChains.length);
+      for (let i = 0; i < strokeChains.length; i++) {
+        out[i] = ChainFitter._fitChain(strokeChains[i], traceOpts);
+      }
+      return out;
+    }
 }
 
 globalThis.ChainFitter = ChainFitter;

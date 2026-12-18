@@ -1,29 +1,31 @@
 class VectorizerWorker {
-  static SCRIPTS = [
-    '../core/VectorizerOptions.js',
-    '../util/MinHeap.js',
-    '../util/UnionFind.js',
-    '../color/ColorConverter.js',
-    '../data/LabImage.js',
-    '../data/LabelMap.js',
-    '../data/RegionGraph.js',
-    '../data/MergeTree.js',
-    '../data/ChainGraph.js',
-    '../prep/Upscaler.js',
-    '../prep/KuwaharaFilter.js',
-    '../segment/WatershedSegmenter.js',
-    '../segment/RegionGraphBuilder.js',
-    '../segment/RegionMerger.js',
-    '../trace/BoundaryTracer.js',
-    '../trace/ChainSmoother.js',
-    '../trace/CornerDetector.js',
-    '../trace/BezierFitter.js',
-    '../trace/ChainFitter.js',
-    '../trace/OutlineAssembler.js',
-    '../output/SvgWriter.js',
-    '../core/VectorizerPipeline.js'
-  ];
 
+  static SCRIPTS = [
+      '../core/VectorizerOptions.js',
+      '../util/MinHeap.js',
+      '../util/UnionFind.js',
+      '../color/ColorConverter.js',
+      '../data/LabImage.js',
+      '../data/LabelMap.js',
+      '../data/RegionGraph.js',
+      '../data/MergeTree.js',
+      '../data/ChainGraph.js',
+      '../prep/Upscaler.js',
+      '../prep/KuwaharaFilter.js',
+      '../segment/WatershedSegmenter.js',
+      '../segment/RegionGraphBuilder.js',
+      '../segment/RegionMerger.js',
+      '../trace/StrokeSkeletonizer.js',
+      '../trace/SkeletonTracer.js',
+      '../trace/BoundaryTracer.js',
+      '../trace/ChainSmoother.js',
+      '../trace/CornerDetector.js',
+      '../trace/BezierFitter.js',
+      '../trace/ChainFitter.js',
+      '../trace/OutlineAssembler.js',
+      '../output/SvgWriter.js',
+      '../core/VectorizerPipeline.js'
+    ];
   constructor(scope) {
     this.scope = scope;
     this.pipeline = new globalThis.VectorizerPipeline();

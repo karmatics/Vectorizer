@@ -167,205 +167,233 @@ class Vectorizer {
     }
 
   _buildUI() {
-      this.container.innerHTML = '';
-      this.rootEl = makeElement('div', { className: 'vz-root' });
+        this.container.innerHTML = '';
+        this.rootEl = makeElement('div', { className: 'vz-root' });
 
-      this.fileInput = makeElement('input', {
-        type: 'file',
-        accept: 'image/*',
-        style: { display: 'none' },
-        onchange: (e) => {
-          const f = e.target.files && e.target.files[0];
-          if (f) this._loadFile(f);
-          e.target.value = '';
-        }
-      });
-
-      this.progressPill = makeElement('span', { className: 'vz-pill' }, 'Ready');
-
-      this.popoutBtn = makeElement('button', {
-        className: 'vz-btn',
-        title: 'Pop image preview out into a freely resizable dialog box (closes inline preview until dialog closes)',
-        onclick: () => this._togglePopout()
-      }, '🪟 Pop Out');
-
-      const topBar = makeElement('div', { className: 'vz-bar' },
-        makeElement('span', { className: 'vz-title' }, '⚡ VECTORIZER'),
-        this.progressPill,
-        makeElement('div', { className: 'vz-grp' },
-          this.fileInput,
-          makeElement('button', { className: 'vz-btn primary', onclick: () => this.fileInput.click() }, '🖼️ Open Image'),
-          makeElement('button', { className: 'vz-btn', onclick: () => this._pasteFromClipboard() }, '📥 Paste'),
-          makeElement('button', { className: 'vz-btn', onclick: () => this._loadDemoImage() }, '🎯 Demo')
-        ),
-        makeElement('div', { className: 'vz-grp' },
-          makeElement('button', { className: 'vz-btn primary', onclick: () => this._copySvg() }, '📋 Copy SVG'),
-          makeElement('button', { className: 'vz-btn', onclick: () => this._downloadSvg() }, '💾 Save .svg'),
-          makeElement('button', {
-            className: 'vz-btn accent',
-            title: 'Send original image + vectorized SVG directly into Luno SVG Lab for live Focus Quad refinement',
-            onclick: () => this._sendToSvgLab()
-          }, '🎨 Send to SVG Lab')
-        ),
-        makeElement('div', { className: 'vz-grp' },
-          this.popoutBtn,
-          makeElement('button', {
-            className: 'vz-btn',
-            onclick: () => {
-              this._toggleAdvanced();
-              setTimeout(() => this._fitViewerToHost(), 20);
-            }
-          }, '⚙️ Advanced'),
-          makeElement('button', {
-            className: 'vz-btn',
-            onclick: () => this._runSelfTests()
-          }, '🧪 Tests')
-        )
-      );
-
-      this._presetBtns = {};
-      const presetGrp = makeElement('div', { className: 'vz-grp' },
-        makeElement('span', { className: 'vz-lbl' }, 'Preset:')
-      );
-      for (const [id, label] of [['flat', 'Flat / AI'], ['photo', 'Photo'], ['default', 'Balanced']]) {
-        const btn = makeElement('button', {
-          className: `vz-btn${this.activePreset === id ? ' active' : ''}`,
-          onclick: () => this._applyPreset(id)
-        }, label);
-        this._presetBtns[id] = btn;
-        presetGrp.appendChild(btn);
-      }
-
-      this.detailValEl = makeElement('span', { style: { color: '#38bdf8', fontWeight: '700', minWidth: '88px' } }, this._formatDetailLabel(this.options.detail));
-      this.detailSlider = makeElement('input', {
-        type: 'range',
-        min: 0,
-        max: 1,
-        step: 0.02,
-        value: this.options.detail,
-        oninput: (e) => {
-          const d = Number(e.target.value);
-          this.options.detail = d;
-          this.detailValEl.textContent = this._formatDetailLabel(d);
-          this._scheduleUpdate({ detail: d }, 45);
-        }
-      });
-      const detailWrap = makeElement('div', { className: 'vz-detail-wrap' },
-        makeElement('span', { style: { fontWeight: '700' } }, 'Detail:'),
-        this.detailSlider,
-        this.detailValEl
-      );
-
-      this._viewBtns = {};
-      const viewGrp = makeElement('div', { className: 'vz-grp' },
-        makeElement('span', { className: 'vz-lbl' }, 'View:')
-      );
-      for (const [id, label] of [['split', 'Split'], ['sbs', 'Side-by-Side'], ['svg', 'SVG'], ['ref', 'Ref'], ['diff', 'ΔE Diff']]) {
-        const btn = makeElement('button', {
-          className: `vz-btn${this.viewMode === id ? ' active' : ''}`,
-          onclick: () => {
-            this.viewMode = id;
-            Object.entries(this._viewBtns).forEach(([k, el]) => el.classList.toggle('active', k === id));
-            this._renderPreview();
-          }
-        }, label);
-        this._viewBtns[id] = btn;
-        viewGrp.appendChild(btn);
-      }
-
-      const subBar = makeElement('div', { className: 'vz-bar sub' }, presetGrp, detailWrap, viewGrp);
-
-      this.dropZone = makeElement('div', { className: 'vz-drop' },
-        makeElement('div', { style: { fontSize: '18px', fontWeight: '800', color: '#f8fafc' } }, 'Drop or Paste an Image to Vectorize'),
-        makeElement('div', { style: { fontSize: '12px', color: '#94a3b8', lineHeight: '1.5' } },
-          'Pure-JS OKLab planar vectorizer: Catmull-Rom upscale, Float64 Kuwahara, 4-connected watershed, Ward MergeTree detail slider, and shared-edge cubic Bézier fitting. Drag Detail live, pop out to resize freely, or click 🎨 Send to SVG Lab.'
-        ),
-        makeElement('div', { style: { display: 'flex', gap: '8px', marginTop: '6px' } },
-          makeElement('button', { className: 'vz-btn primary', onclick: () => this._pasteFromClipboard() }, '📥 Paste (Ctrl+V)'),
-          makeElement('button', { className: 'vz-btn', onclick: () => this.fileInput.click() }, '🖼️ Choose File'),
-          makeElement('button', { className: 'vz-btn', onclick: () => this._loadDemoImage() }, '🎯 Load Demo')
-        )
-      );
-
-      this.viewerEl = makeElement('div', { className: 'vz-viewer hidden' });
-      this.stageWrap = makeElement('div', { className: 'vz-stage-wrap' }, this.dropZone, this.viewerEl);
-
-      this.advPanel = this._buildAdvancedPanel();
-      const main = makeElement('div', { className: 'vz-main' }, this.stageWrap, this.advPanel);
-
-      this.statusLeft = makeElement('span', {}, 'Ready — drop or Ctrl+V your image (e.g. Mustang reference).');
-      this.statusRight = makeElement('span', {}, 'No image loaded');
-      const statusBar = makeElement('div', { className: 'vz-status' }, this.statusLeft, this.statusRight);
-
-      this.rootEl.append(topBar, subBar, main, statusBar);
-      this.container.appendChild(this.rootEl);
-
-      if (typeof ResizeObserver !== 'undefined') {
-        this._stageRO = new ResizeObserver(() => this._fitViewerToHost());
-        this._stageRO.observe(this.stageWrap);
-      }
-    }
-
-  _buildAdvancedPanel() {
-      this._advInputs = {};
-      const panel = makeElement('div', { className: 'vz-adv hidden' },
-        makeElement('div', { style: { color: '#38bdf8', fontWeight: '700', fontSize: '12px', borderBottom: '1px solid #243044', paddingBottom: '6px' } }, '⚙️ Pipeline Parameters')
-      );
-
-      const addRange = (key, label, min, max, step, getVal, setPatch) => {
-        const valSpan = makeElement('span', { style: { color: '#7dd3fc' } }, String(getVal()));
-        const inp = makeElement('input', {
-          type: 'range',
-          min,
-          max,
-          step,
-          value: getVal(),
-          oninput: (e) => {
-            const v = Number(e.target.value);
-            valSpan.textContent = String(v);
-            const patch = setPatch(v);
-            this.options = globalThis.VectorizerOptions.merge(this.options, patch);
-            this._scheduleUpdate(patch, 90);
+        this.fileInput = makeElement('input', {
+          type: 'file',
+          accept: 'image/*',
+          style: { display: 'none' },
+          onchange: (e) => {
+            const f = e.target.files && e.target.files[0];
+            if (f) this._loadFile(f);
+            e.target.value = '';
           }
         });
-        this._advInputs[key] = { inp, valSpan, getVal };
-        panel.appendChild(
-          makeElement('div', { className: 'vz-field' },
-            makeElement('div', { className: 'vz-field-top' }, makeElement('span', {}, label), valSpan),
-            inp
+
+        this.progressPill = makeElement('span', { className: 'vz-pill' }, 'Ready');
+
+        this.popoutBtn = makeElement('button', {
+          className: 'vz-btn',
+          title: 'Pop image preview out into a freely resizable dialog box (closes inline preview until dialog closes)',
+          onclick: () => this._togglePopout()
+        }, '🪟 Pop Out');
+
+        const topBar = makeElement('div', { className: 'vz-bar' },
+          makeElement('span', { className: 'vz-title' }, '⚡ VECTORIZER'),
+          this.progressPill,
+          makeElement('div', { className: 'vz-grp' },
+            this.fileInput,
+            makeElement('button', { className: 'vz-btn primary', onclick: () => this.fileInput.click() }, '🖼️ Open Image'),
+            makeElement('button', { className: 'vz-btn', onclick: () => this._pasteFromClipboard() }, '📥 Paste'),
+            makeElement('button', { className: 'vz-btn', onclick: () => this._loadDemoImage() }, '🎯 Demo')
+          ),
+          makeElement('div', { className: 'vz-grp' },
+            makeElement('button', { className: 'vz-btn primary', onclick: () => this._copySvg() }, '📋 Copy SVG'),
+            makeElement('button', { className: 'vz-btn', onclick: () => this._downloadSvg() }, '💾 Save .svg'),
+            makeElement('button', {
+              className: 'vz-btn accent',
+              title: 'Send original image + vectorized SVG directly into Luno SVG Lab for live Focus Quad refinement',
+              onclick: () => this._sendToSvgLab()
+            }, '🎨 Send to SVG Lab')
+          ),
+          makeElement('div', { className: 'vz-grp' },
+            this.popoutBtn,
+            makeElement('button', {
+              className: 'vz-btn',
+              onclick: () => {
+                this._toggleAdvanced();
+                setTimeout(() => this._fitViewerToHost(), 20);
+              }
+            }, '⚙️ Advanced'),
+            makeElement('button', {
+              className: 'vz-btn',
+              onclick: () => this._runSelfTests()
+            }, '🧪 Tests')
           )
         );
-      };
 
-      addRange('scale', 'Working Scale', 1, 3, 1, () => this.options.scale, (v) => ({ scale: v }));
-      addRange('passes', 'Kuwahara Passes', 0, 4, 1, () => this.options.smooth.passes, (v) => ({ smooth: { passes: v } }));
-      addRange('radius', 'Kuwahara Radius', 1, 8, 1, () => this.options.smooth.radius, (v) => ({ smooth: { radius: v } }));
-      addRange('markerGrad', 'Seed Gradient ΔE', 0.2, 4.0, 0.2, () => this.options.segment.markerGradient, (v) => ({ segment: { markerGradient: v } }));
-      addRange('seedDev', 'Seed Deviation ΔE (0=off)', 0, 8, 0.5, () => this.options.segment.seedDeviation, (v) => ({ segment: { seedDeviation: v } }));
-      addRange('minArea', 'Min Area (px)', 0, 80, 2, () => this.options.merge.minArea, (v) => ({ merge: { minArea: v } }));
-      addRange('areaExp', 'Area Exponent', 0.2, 1.5, 0.1, () => this.options.merge.areaExponent, (v) => ({ merge: { areaExponent: v } }));
-      addRange('maxDE', 'Merge Ceiling ΔE', 4, 60, 1, () => this.options.merge.maxDeltaE, (v) => ({ merge: { maxDeltaE: v } }));
-      addRange('cornerAngle', 'Corner Angle (°)', 25, 110, 5, () => this.options.trace.cornerAngle, (v) => ({ trace: { cornerAngle: v } }));
-      addRange('smoothIter', 'Taubin Smooth', 0, 24, 1, () => this.options.trace.smoothIterations, (v) => ({ trace: { smoothIterations: v } }));
-      addRange('fitTol', 'Fit Tolerance', 0.2, 2.5, 0.1, () => this.options.trace.fitTolerance, (v) => ({ trace: { fitTolerance: v } }));
-      addRange('seamStroke', 'Seam Stroke', 0, 2.0, 0.1, () => this.options.output.seamStroke, (v) => ({ output: { seamStroke: v } }));
-      addRange('precision', 'Coord Precision', 0, 3, 1, () => this.options.output.precision, (v) => ({ output: { precision: v } }));
+        this._presetBtns = {};
+        const presetGrp = makeElement('div', { className: 'vz-grp' },
+          makeElement('span', { className: 'vz-lbl' }, 'Preset:')
+        );
+        for (const [id, label] of [['flat', 'Flat / AI'], ['photo', 'Photo'], ['default', 'Balanced']]) {
+          const btn = makeElement('button', {
+            className: `vz-btn${this.activePreset === id ? ' active' : ''}`,
+            onclick: () => this._applyPreset(id)
+          }, label);
+          this._presetBtns[id] = btn;
+          presetGrp.appendChild(btn);
+        }
 
-      return panel;
-    }
+        this._modeBtns = {};
+        const modeGrp = makeElement('div', { className: 'vz-grp' },
+          makeElement('span', { className: 'vz-lbl' }, 'Trace:')
+        );
+        const modeDefs = [
+          ['filled', 'Areas', 'Closed filled paths (traces outer shape boundaries)'],
+          ['centerline', 'Lines', 'Single open centerline paths down the middle of strokes'],
+          ['hybrid', 'Auto', 'Closed filled areas + open single-line centerlines where thin']
+        ];
+        for (const [id, label, tip] of modeDefs) {
+          const btn = makeElement('button', {
+            className: `vz-btn${this.options.trace.mode === id ? ' active' : ''}`,
+            title: tip,
+            onclick: () => {
+              this.options = globalThis.VectorizerOptions.merge(this.options, { trace: { mode: id } });
+              Object.entries(this._modeBtns).forEach(([k, el]) => el.classList.toggle('active', k === id));
+              if (this.sourceImageData) this._scheduleUpdate({ trace: { mode: id } }, 15);
+            }
+          }, label);
+          this._modeBtns[id] = btn;
+          modeGrp.appendChild(btn);
+        }
+
+        this.detailValEl = makeElement('span', { style: { color: '#38bdf8', fontWeight: '700', minWidth: '88px' } }, this._formatDetailLabel(this.options.detail));
+        this.detailSlider = makeElement('input', {
+          type: 'range',
+          min: 0,
+          max: 1,
+          step: 0.02,
+          value: this.options.detail,
+          oninput: (e) => {
+            const d = Number(e.target.value);
+            this.options.detail = d;
+            this.detailValEl.textContent = this._formatDetailLabel(d);
+            this._scheduleUpdate({ detail: d }, 45);
+          }
+        });
+        const detailWrap = makeElement('div', { className: 'vz-detail-wrap' },
+          makeElement('span', { style: { fontWeight: '700' } }, 'Detail:'),
+          this.detailSlider,
+          this.detailValEl
+        );
+
+        this._viewBtns = {};
+        const viewGrp = makeElement('div', { className: 'vz-grp' },
+          makeElement('span', { className: 'vz-lbl' }, 'View:')
+        );
+        for (const [id, label] of [['split', 'Split'], ['sbs', 'Side-by-Side'], ['svg', 'SVG'], ['ref', 'Ref'], ['diff', 'ΔE Diff']]) {
+          const btn = makeElement('button', {
+            className: `vz-btn${this.viewMode === id ? ' active' : ''}`,
+            onclick: () => {
+              this.viewMode = id;
+              Object.entries(this._viewBtns).forEach(([k, el]) => el.classList.toggle('active', k === id));
+              this._renderPreview();
+            }
+          }, label);
+          this._viewBtns[id] = btn;
+          viewGrp.appendChild(btn);
+        }
+
+        const subBar = makeElement('div', { className: 'vz-bar sub' }, presetGrp, modeGrp, detailWrap, viewGrp);
+
+        this.dropZone = makeElement('div', { className: 'vz-drop' },
+          makeElement('div', { style: { fontSize: '18px', fontWeight: '800', color: '#f8fafc' } }, 'Drop or Paste an Image to Vectorize'),
+          makeElement('div', { style: { fontSize: '12px', color: '#94a3b8', lineHeight: '1.5' } },
+            'Pure-JS OKLab planar & centerline vectorizer: Catmull-Rom upscale, Float64 Kuwahara, 4-connected watershed, Ward MergeTree detail slider, and closed Areas or open Lines tracing. Drag Detail live, pop out to resize freely, or click 🎨 Send to SVG Lab.'
+          ),
+          makeElement('div', { style: { display: 'flex', gap: '8px', marginTop: '6px' } },
+            makeElement('button', { className: 'vz-btn primary', onclick: () => this._pasteFromClipboard() }, '📥 Paste (Ctrl+V)'),
+            makeElement('button', { className: 'vz-btn', onclick: () => this.fileInput.click() }, '🖼️ Choose File'),
+            makeElement('button', { className: 'vz-btn', onclick: () => this._loadDemoImage() }, '🎯 Load Demo')
+          )
+        );
+
+        this.viewerEl = makeElement('div', { className: 'vz-viewer hidden' });
+        this.stageWrap = makeElement('div', { className: 'vz-stage-wrap' }, this.dropZone, this.viewerEl);
+
+        this.advPanel = this._buildAdvancedPanel();
+        const main = makeElement('div', { className: 'vz-main' }, this.stageWrap, this.advPanel);
+
+        this.statusLeft = makeElement('span', {}, 'Ready — drop or Ctrl+V your image (e.g. Mustang reference).');
+        this.statusRight = makeElement('span', {}, 'No image loaded');
+        const statusBar = makeElement('div', { className: 'vz-status' }, this.statusLeft, this.statusRight);
+
+        this.rootEl.append(topBar, subBar, main, statusBar);
+        this.container.appendChild(this.rootEl);
+
+        if (typeof ResizeObserver !== 'undefined') {
+          this._stageRO = new ResizeObserver(() => this._fitViewerToHost());
+          this._stageRO.observe(this.stageWrap);
+        }
+      }
+
+  _buildAdvancedPanel() {
+        this._advInputs = {};
+        const panel = makeElement('div', { className: 'vz-adv hidden' },
+          makeElement('div', { style: { color: '#38bdf8', fontWeight: '700', fontSize: '12px', borderBottom: '1px solid #243044', paddingBottom: '6px' } }, '⚙️ Pipeline Parameters')
+        );
+
+        const addRange = (key, label, min, max, step, getVal, setPatch) => {
+          const valSpan = makeElement('span', { style: { color: '#7dd3fc' } }, String(getVal()));
+          const inp = makeElement('input', {
+            type: 'range',
+            min,
+            max,
+            step,
+            value: getVal(),
+            oninput: (e) => {
+              const v = Number(e.target.value);
+              valSpan.textContent = String(v);
+              const patch = setPatch(v);
+              this.options = globalThis.VectorizerOptions.merge(this.options, patch);
+              this._scheduleUpdate(patch, 90);
+            }
+          });
+          this._advInputs[key] = { inp, valSpan, getVal };
+          panel.appendChild(
+            makeElement('div', { className: 'vz-field' },
+              makeElement('div', { className: 'vz-field-top' }, makeElement('span', {}, label), valSpan),
+              inp
+            )
+          );
+        };
+
+        addRange('scale', 'Working Scale', 1, 3, 1, () => this.options.scale, (v) => ({ scale: v }));
+        addRange('passes', 'Kuwahara Passes', 0, 4, 1, () => this.options.smooth.passes, (v) => ({ smooth: { passes: v } }));
+        addRange('radius', 'Kuwahara Radius', 1, 8, 1, () => this.options.smooth.radius, (v) => ({ smooth: { radius: v } }));
+        addRange('markerGrad', 'Seed Gradient ΔE', 0.2, 4.0, 0.2, () => this.options.segment.markerGradient, (v) => ({ segment: { markerGradient: v } }));
+        addRange('seedDev', 'Seed Deviation ΔE (0=off)', 0, 8, 0.5, () => this.options.segment.seedDeviation, (v) => ({ segment: { seedDeviation: v } }));
+        addRange('minArea', 'Min Area (px)', 0, 80, 2, () => this.options.merge.minArea, (v) => ({ merge: { minArea: v } }));
+        addRange('areaExp', 'Area Exponent', 0.2, 1.5, 0.1, () => this.options.merge.areaExponent, (v) => ({ merge: { areaExponent: v } }));
+        addRange('maxDE', 'Merge Ceiling ΔE', 4, 60, 1, () => this.options.merge.maxDeltaE, (v) => ({ merge: { maxDeltaE: v } }));
+        addRange('maxStrokeW', 'Max Line Width (px)', 1, 60, 1, () => this.options.trace.maxStrokeWidth, (v) => ({ trace: { maxStrokeWidth: v } }));
+        addRange('cornerAngle', 'Corner Angle (°)', 25, 110, 5, () => this.options.trace.cornerAngle, (v) => ({ trace: { cornerAngle: v } }));
+        addRange('smoothIter', 'Taubin Smooth', 0, 24, 1, () => this.options.trace.smoothIterations, (v) => ({ trace: { smoothIterations: v } }));
+        addRange('fitTol', 'Fit Tolerance', 0.2, 2.5, 0.1, () => this.options.trace.fitTolerance, (v) => ({ trace: { fitTolerance: v } }));
+        addRange('seamStroke', 'Seam Stroke', 0, 2.0, 0.1, () => this.options.output.seamStroke, (v) => ({ output: { seamStroke: v } }));
+        addRange('precision', 'Coord Precision', 0, 3, 1, () => this.options.output.precision, (v) => ({ output: { precision: v } }));
+
+        return panel;
+      }
+
   _syncAdvancedUI() {
-    if (!this._advInputs) return;
-    for (const entry of Object.values(this._advInputs)) {
-      const v = entry.getVal();
-      entry.inp.value = v;
-      entry.valSpan.textContent = String(v);
+      if (this._advInputs) {
+        for (const entry of Object.values(this._advInputs)) {
+          const v = entry.getVal();
+          entry.inp.value = v;
+          entry.valSpan.textContent = String(v);
+        }
+      }
+      if (this._modeBtns && this.options?.trace?.mode) {
+        Object.entries(this._modeBtns).forEach(([k, el]) => el.classList.toggle('active', k === this.options.trace.mode));
+      }
+      if (this.detailSlider) {
+        this.detailSlider.value = this.options.detail;
+        this.detailValEl.textContent = this._formatDetailLabel(this.options.detail);
+      }
     }
-    if (this.detailSlider) {
-      this.detailSlider.value = this.options.detail;
-      this.detailValEl.textContent = this._formatDetailLabel(this.options.detail);
-    }
-  }
-
   _toggleAdvanced() {
     this.showAdvanced = !this.showAdvanced;
     this.advPanel.classList.toggle('hidden', !this.showAdvanced);
@@ -518,17 +546,24 @@ class Vectorizer {
   }
 
   _applyPreset(id) {
-    this.activePreset = id;
-    Object.entries(this._presetBtns).forEach(([k, el]) => el.classList.toggle('active', k === id));
-    this.options = id === 'default'
-      ? globalThis.VectorizerOptions.defaults()
-      : globalThis.VectorizerOptions.preset(id);
-    this._syncAdvancedUI();
-    if (this.sourceImageData) {
-      this._scheduleUpdate(this.options, 20);
+      this.activePreset = id;
+      Object.entries(this._presetBtns).forEach(([k, el]) => el.classList.toggle('active', k === id));
+      const prevMode = this.options?.trace?.mode || 'filled';
+      const prevMaxW = this.options?.trace?.maxStrokeWidth;
+      const base = id === 'default'
+        ? globalThis.VectorizerOptions.defaults()
+        : globalThis.VectorizerOptions.preset(id);
+      this.options = globalThis.VectorizerOptions.merge(base, {
+        trace: {
+          mode: prevMode,
+          ...(prevMaxW !== undefined ? { maxStrokeWidth: prevMaxW } : {})
+        }
+      });
+      this._syncAdvancedUI();
+      if (this.sourceImageData) {
+        this._scheduleUpdate(this.options, 20);
+      }
     }
-  }
-
   async _runVectorizeFull() {
       if (!this.sourceImageData) return;
       clearTimeout(this._updateTimer);

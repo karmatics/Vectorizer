@@ -1,47 +1,50 @@
 class VectorizerTestSuite {
 
   static async runAll() {
-      const T = VectorizerTestSuite;
-      const results = [];
-      const assert = (name, cond, detail = '') => {
-        results.push({ name, pass: Boolean(cond), detail: String(detail) });
-      };
+        const T = VectorizerTestSuite;
+        const results = [];
+        const assert = (name, cond, detail = '') => {
+          results.push({ name, pass: Boolean(cond), detail: String(detail) });
+        };
 
-      const tests = [
-        ['pipeline caching', T._testPipelineCaching],
-        ['synthetic circle pipeline', T._testSyntheticCirclePipeline],
-        ['evaluator metrics', T._testEvaluatorMetrics],
-        ['worker message loop', T._testWorkerClassMessageLoop],
-        ['two rectangles', T._testTwoRectangles],
-        ['three regions', T._testThreeRegions],
-        ['checkerboard', T._testCheckerboard],
-        ['island painter order', T._testIslandPainterOrder],
-        ['thin line', T._testThinLine],
-        ['straight diagonal', T._testStraightDiagonal],
-        ['circle fit', T._testCircleFit],
-        ['upscaler no ringing', T._testUpscalerNoRinging],
-        ['kuwahara colour edge', T._testKuwaharaColorEdge],
-        ['watershed seed deviation', T._testWatershedSeedDeviation],
-        ['watershed symmetric edge flood', T._testWatershedSymmetricEdge],
-        ['flat preset gradient ramp', T._testFlatPresetGradientRamp],
-        ['narrow bar corners', T._testNarrowBarCorners],
-        ['merger ceiling', T._testMergerCeiling],
-        ['svg adaptive seam', T._testSvgAdaptiveSeam],
-        ['stale cache recovery', T._testStaleCacheRecovery],
-        ['client coalescing', T._testClientCoalescing]
-      ];
+        const tests = [
+          ['pipeline caching', T._testPipelineCaching],
+          ['synthetic circle pipeline', T._testSyntheticCirclePipeline],
+          ['evaluator metrics', T._testEvaluatorMetrics],
+          ['worker message loop', T._testWorkerClassMessageLoop],
+          ['two rectangles', T._testTwoRectangles],
+          ['three regions', T._testThreeRegions],
+          ['checkerboard', T._testCheckerboard],
+          ['island painter order', T._testIslandPainterOrder],
+          ['thin line', T._testThinLine],
+          ['straight diagonal', T._testStraightDiagonal],
+          ['circle fit', T._testCircleFit],
+          ['upscaler no ringing', T._testUpscalerNoRinging],
+          ['kuwahara colour edge', T._testKuwaharaColorEdge],
+          ['watershed seed deviation', T._testWatershedSeedDeviation],
+          ['watershed symmetric edge flood', T._testWatershedSymmetricEdge],
+          ['flat preset gradient ramp', T._testFlatPresetGradientRamp],
+          ['narrow bar corners', T._testNarrowBarCorners],
+          ['merger ceiling', T._testMergerCeiling],
+          ['svg adaptive seam', T._testSvgAdaptiveSeam],
+          ['stale cache recovery', T._testStaleCacheRecovery],
+          ['client coalescing', T._testClientCoalescing],
+          ['centerline open lines', T._testCenterlineOpenLines],
+          ['hybrid areas and lines', T._testHybridAreasAndLines],
+          ['centerline curved ring', T._testCenterlineCurvedRing]
+        ];
 
-      for (const [label, fn] of tests) {
-        try {
-          await fn.call(T, assert);
-        } catch (err) {
-          assert(`${label} (threw)`, false, err && err.message ? err.message : String(err));
+        for (const [label, fn] of tests) {
+          try {
+            await fn.call(T, assert);
+          } catch (err) {
+            assert(`${label} (threw)`, false, err && err.message ? err.message : String(err));
+          }
         }
-      }
 
-      const passed = results.filter((r) => r.pass).length;
-      return { passed, total: results.length, allGreen: passed === results.length, results };
-    }
+        const passed = results.filter((r) => r.pass).length;
+        return { passed, total: results.length, allGreen: passed === results.length, results };
+      }
   static _makeSyntheticImage(w, h, paintFn) {
     const data = new Uint8ClampedArray(w * h * 4);
     for (let y = 0; y < h; y++) {
@@ -416,6 +419,48 @@ class VectorizerTestSuite {
       assert('CornerDetector: tiny 2x2 square preserves area without Taubin collapse',
         sqShape && Math.abs(sqShape.area - 4) < 0.5,
         `area=${sqShape && sqShape.area.toFixed(2)}`);
+    }
+
+  static _testCenterlineOpenLines(assert) {
+      const img = VectorizerTestSuite._makeSyntheticImage(60, 60, (x, y) => {
+        const onV = x >= 29 && x < 31 && y >= 8 && y < 52;
+        const onH = y >= 29 && y < 31 && x >= 8 && x < 52;
+        return (onV || onH) ? [15, 15, 15] : [250, 250, 250];
+      });
+      const pipe = new globalThis.VectorizerPipeline({ preset: 'flat', scale: 2, detail: 0.65, trace: { mode: 'centerline' } });
+      const res = pipe.run(img);
+      const strokePaths = res.svg.split('\n').filter((l) => l.includes('fill="none"'));
+      const allOpenL = strokePaths.length === 2 && strokePaths.every((l) => /d="M[^"]*L[^"]*"/.test(l) && !/Z"/.test(l));
+      assert('Centerline cross: stitches into 2 continuous open straight L paths (no Z)', allOpenL, `strokes=${strokePaths.length}`);
+    }
+
+  static _testHybridAreasAndLines(assert) {
+      const img = VectorizerTestSuite._makeSyntheticImage(80, 60, (x, y) => {
+        if (x >= 46 && x < 70 && y >= 15 && y < 45) return [210, 35, 45];
+        if ((x >= 18 && x < 20 && y >= 8 && y < 52) || (y >= 29 && y < 31 && x >= 6 && x < 34)) return [15, 15, 15];
+        return [250, 250, 250];
+      });
+      const pipe = new globalThis.VectorizerPipeline({ preset: 'flat', scale: 2, detail: 0.65, trace: { mode: 'filled' } });
+      pipe.run(img);
+      const res = pipe.rerun({ trace: { mode: 'hybrid', maxStrokeWidth: 8 } });
+      const fillPaths = (res.svg.match(/<path [^>]*fill="#/g) || []).length;
+      const strokePaths = (res.svg.match(/<path [^>]*fill="none"/g) || []).length;
+      assert('Hybrid: switching from filled re-runs at trace and yields 2 fills + 2 open strokes',
+        res.stats.firstStageRun === 'trace' && fillPaths === 2 && strokePaths === 2,
+        `first=${res.stats.firstStageRun}, fills=${fillPaths}, strokes=${strokePaths}`);
+    }
+
+  static _testCenterlineCurvedRing(assert) {
+      const img = VectorizerTestSuite._makeSyntheticImage(60, 60, (x, y) => {
+        const d = Math.hypot(x + 0.5 - 30, y + 0.5 - 30);
+        return d >= 16 && d <= 18 ? [20, 40, 180] : [250, 250, 250];
+      });
+      const pipe = new globalThis.VectorizerPipeline({ preset: 'flat', scale: 2, detail: 0.65, trace: { mode: 'centerline' } });
+      const res = pipe.run(img);
+      const strokeLine = res.svg.split('\n').find((l) => l.includes('fill="none"')) || '';
+      assert('Centerline ring: emits 1 closed smooth C stroke path (not a double-sided fill)',
+        res.stats.pathCount === 1 && /d="M[^"]*C[^"]*Z"/.test(strokeLine),
+        strokeLine);
     }
 }
 

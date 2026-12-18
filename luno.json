@@ -24,6 +24,8 @@
     "js/segment/WatershedSegmenter.js",
     "js/segment/RegionGraphBuilder.js",
     "js/segment/RegionMerger.js",
+    "js/trace/StrokeSkeletonizer.js",
+    "js/trace/SkeletonTracer.js",
     "js/trace/BoundaryTracer.js",
     "js/trace/ChainSmoother.js",
     "js/trace/CornerDetector.js",

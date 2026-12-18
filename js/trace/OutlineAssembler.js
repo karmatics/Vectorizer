@@ -1,33 +1,64 @@
 class OutlineAssembler {
-  static run(chainGraph, fitted, colors) {
-    const regionCount = colors.L.length;
-    const byRegion = OutlineAssembler._indexHalfChainsByRegion(chainGraph, regionCount);
-    const shapes = [];
-    const CC = globalThis.ColorConverter;
 
-    for (let r = 0; r < regionCount; r++) {
-      const hcs = byRegion[r];
-      if (!hcs || hcs.length === 0) continue;
+  static run(chainGraph, fittedInput, colors) {
+      const fitted = Array.isArray(fittedInput) ? fittedInput : ((fittedInput && fittedInput.fitted) || []);
+      const strokeFitted = (!Array.isArray(fittedInput) && fittedInput && fittedInput.strokeFitted) ? fittedInput.strokeFitted : null;
+      const analysis = chainGraph.analysis || null;
+      const kinds = analysis ? analysis.kinds : null;
+      const regionCount = colors.L.length;
+      const CC = globalThis.ColorConverter;
 
-      const loops = OutlineAssembler._loopsForRegion(hcs, chainGraph, fitted);
-      if (loops.length === 0) continue;
+      const shapes = [];
+      if (chainGraph.chains && chainGraph.chains.length > 0 && fitted.length > 0) {
+        const byRegion = OutlineAssembler._indexHalfChainsByRegion(chainGraph, regionCount);
+        for (let r = 0; r < regionCount; r++) {
+          if (kinds && kinds[r] !== 'area') continue;
+          const hcs = byRegion[r];
+          if (!hcs || hcs.length === 0) continue;
 
-      const outer = OutlineAssembler._pickOuter(loops);
-      if (!outer || outer.segs.length === 0) continue;
+          const loops = OutlineAssembler._loopsForRegion(hcs, chainGraph, fitted);
+          if (loops.length === 0) continue;
 
-      shapes.push({
-        regionId: r,
-        fill: CC.oklabToHex(colors.L[r], colors.a[r], colors.b[r]),
-        area: outer.absArea,
-        segs: outer.segs
-      });
+          const outer = OutlineAssembler._pickOuter(loops);
+          if (!outer || outer.segs.length === 0) continue;
+
+          shapes.push({
+            kind: 'fill',
+            regionId: r,
+            fill: CC.oklabToHex(colors.L[r], colors.a[r], colors.b[r]),
+            area: outer.absArea,
+            segs: outer.segs
+          });
+        }
+        shapes.sort((a, b) => b.area - a.area);
+      }
+
+      if (chainGraph.strokeChains && strokeFitted) {
+        const strokeShapes = [];
+        for (let i = 0; i < chainGraph.strokeChains.length; i++) {
+          const sc = chainGraph.strokeChains[i];
+          const segs = strokeFitted[i];
+          if (!segs || segs.length < 8) continue;
+          const r = sc.regionId;
+          const fill = (r >= 0 && r < regionCount) ? CC.oklabToHex(colors.L[r], colors.a[r], colors.b[r]) : '#000000';
+          strokeShapes.push({
+            kind: 'stroke',
+            regionId: r,
+            fill,
+            closed: Boolean(sc.closed),
+            strokeWidth: sc.strokeWidth || 1,
+            area: 0,
+            segs
+          });
+        }
+        strokeShapes.sort((a, b) => b.strokeWidth - a.strokeWidth);
+        for (let i = 0; i < strokeShapes.length; i++) {
+          shapes.push(strokeShapes[i]);
+        }
+      }
+
+      return shapes;
     }
-
-    // Painter's order: largest enclosed outer area first, islands & details on top
-    shapes.sort((a, b) => b.area - a.area);
-    return shapes;
-  }
-
   static _indexHalfChainsByRegion(chainGraph, regionCount) {
     const byRegion = Array.from({ length: regionCount }, () => []);
     const chains = chainGraph.chains;
